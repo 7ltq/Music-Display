@@ -5,7 +5,7 @@ title Music Display - Minecraft 26.4 Build
 set "LOG=%CD%\build-26.4.log"
 set "LOG_PATH=%LOG%"
 set "TOOLS=%USERPROFILE%\.dualmusichud-tools"
-set "GRADLE=%TOOLS%\gradle-9.7.1\bin\gradle.bat"
+set "GRADLE=%TOOLS%\gradle-9.8.2\bin\gradle.bat"
 echo =======================================
 echo Music Display - Minecraft 26.4
 echo =======================================
@@ -43,7 +43,7 @@ if exist "gradlew.bat" (
   echo [INFO] Gradle Wrapper vorhanden.
 ) else (
   if not exist "%GRADLE%" (
-    echo [INFO] Gradle 9.7.1 ist nicht vorhanden. Lade es automatisch herunter.
+    echo [INFO] Gradle 9.8.2 ist nicht vorhanden. Lade es automatisch herunter.
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%CD%\setup-gradle.ps1"
     if errorlevel 1 (
       echo [FEHLER] Gradle Download fehlgeschlagen. Pruefe Internet und Speicherplatz.
