@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -35,7 +34,7 @@ public final class DualMusicHud implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dualmusichud","music"),DualMusicHud::render);
     }
 
-    private static void render(GuiGraphicsExtractor ctx,DeltaTracker tick){
+    private static void render(GuiGraphicsExtractor ctx){
         if(config==null||!config.visible)return;
         var openScreen=Minecraft.getInstance().gui.screen();
         if(openScreen instanceof HudSettingsScreen || (openScreen!=null && openScreen.getClass().getName().equals("main.walksy.lib.core.gui.WalksyLibPanelScreen")) || openScreen instanceof HudDragScreen || openScreen instanceof MediaControlScreen

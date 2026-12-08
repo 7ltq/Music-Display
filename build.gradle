@@ -1,17 +1,18 @@
-plugins { id 'net.fabricmc.fabric-loom' version '1.18-SNAPSHOT' }
+plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
 version = project.mod_version
 group = 'de.dualhud'
 repositories {
     mavenCentral()
     maven { url = 'https://maven.fabricmc.net/' }
     maven { url = 'https://maven.terraformersmc.com/releases/' }
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
 
 }
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    compileOnly "com.terraformersmc:modmenu:21.0.0"
+    compileOnly "maven.modrinth:mOgUt4GM:zgoBtnjP"
     compileOnly files("libs/walksylib-compile-api.jar")
     implementation 'net.java.dev.jna:jna:5.17.0'
     include 'net.java.dev.jna:jna:5.17.0'
@@ -36,4 +37,41 @@ tasks.named('processResources') {
 
 tasks.matching { it.name == 'remapJar' }.configureEach {
     archiveFileName = 'Musicdisplay.jar'
+}
+
+
+ // Diagnostic for the new Minecraft GUI and texture APIs. No sources are modified.
+tasks.register('inspectMinecraftRenderingApi') {
+    doLast {
+        def cp = sourceSets.main.compileClasspath
+        def matches = [] as Set
+        cp.files.findAll { it.name.endsWith('.jar') }.each { file ->
+            new java.util.zip.ZipFile(file).withCloseable { zip ->
+                zip.entries().each { e ->
+                    if (e.name.endsWith('.class') && !e.name.contains('$') &&
+                        (e.name ==~ /.*\/(RenderPipelines|.*GuiPipeline.*|.*DynamicTexture.*|.*Texture.*|GuiGraphicsExtractor|Screen|HudElement|Renderable)\.class/) &&
+                        (e.name.startsWith('net/minecraft/client/') || e.name.startsWith('com/mojang/blaze3d/') || e.name.startsWith('net/fabricmc/fabric/api/client/rendering/'))) {
+                        matches.add(e.name.replace('/', '.').replace('.class', ''))
+                    }
+                }
+            }
+        }
+        println 'Minecraft rendering classes:'
+        matches.sort().each { println it }
+        def inspect = matches.findAll { it ==~ /.*\.(RenderPipelines|.*GuiPipeline.*|.*DynamicTexture.*|.*NativeImageTexture.*|.*ImageTexture.*|.*TextureManager|.*TextureProvider.*|TextureHandle|TextureResources|TextureContents|GuiGraphicsExtractor|Screen|HudElement|Renderable)/ }
+        inspect.sort().each { name ->
+            println "----- " + name
+            def output = new ByteArrayOutputStream()
+            def javap = new File(System.getProperty('java.home'), 'bin/javap.exe')
+            def process = new ProcessBuilder(javap.absolutePath, '-classpath', cp.asPath, '-protected', name).redirectErrorStream(true).start()
+            process.inputStream.transferTo(output)
+            process.waitFor()
+            /*
+                commandLine javap.absolutePath, '-classpath', cp.asPath, '-protected', name
+                standardOutput = output
+                ignoreExitValue = true
+            } */
+            println output.toString('UTF-8')
+        }
+    }
 }

@@ -3,8 +3,7 @@ package de.dualhud;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.nio.file.Files;
@@ -28,13 +27,13 @@ public final class ArtworkTexture {
         update(minecraft);
         if (!available) return;
         if (!WalksyUiBridge.blitRounded(context,ID,x,y,size,textureWidth,textureHeight,Math.min(12,size*.12f)))
-            context.blit(RenderPipelines.GUI_TEXTURED, ID, x, y, 0, 0, size, size, textureWidth, textureHeight, textureWidth, textureHeight);
+            context.blit(GuiPipeline.TEXTURED, ID, x, y, 0, 0, size, size, textureWidth, textureHeight, textureWidth, textureHeight);
     }
 
     
     public static void drawBlurredBackdrop(GuiGraphicsExtractor context, Minecraft minecraft, int width, int height) {
         update(minecraft);
-        if (blurAvailable) context.blit(RenderPipelines.GUI_TEXTURED, BLUR_ID, 0, 0, 0, 0, width, height, 64, 64, 64, 64);
+        if (blurAvailable) context.blit(GuiPipeline.TEXTURED, BLUR_ID, 0, 0, 0, 0, width, height, 64, 64, 64, 64);
     }
 
     public static boolean available(Minecraft minecraft) {
@@ -63,13 +62,11 @@ public final class ArtworkTexture {
             if (modified < 0 || Files.size(ART) > 4_000_000) return;
             byte[] raw = Files.readAllBytes(ART);
             palette = AlbumPalette.fromImage(raw, AlbumPalette.DEMO);
-            NativeImage pixels = NativeImage.read(raw);
-            if (pixels.getWidth() < 1 || pixels.getHeight() < 1 || pixels.getWidth() > 2048 || pixels.getHeight() > 2048) {
-                pixels.close();
-                return;
+            try (NativeImage pixels = NativeImage.read(raw)) {
+                if (pixels.getWidth() < 1 || pixels.getHeight() < 1 || pixels.getWidth() > 2048 || pixels.getHeight() > 2048) return;
+                textureWidth = pixels.getWidth();
+                textureHeight = pixels.getHeight();
             }
-            textureWidth = pixels.getWidth();
-            textureHeight = pixels.getHeight();
             
             
             try {
@@ -89,13 +86,11 @@ public final class ArtworkTexture {
                     java.awt.image.BufferedImage blurred=operation.filter(scaled,null);
                     java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
                     javax.imageio.ImageIO.write(blurred,"png",out);
-                    NativeImage blurPixels=NativeImage.read(out.toByteArray());
-                    minecraft.getTextureManager().register(BLUR_ID,new DynamicTexture(()->"DualMusicHUD blurred artwork",blurPixels));
+                    RuntimeTexture.register(minecraft, BLUR_ID, out.toByteArray());
                     blurAvailable=true;
                 }
             } catch (Exception blurError) {DiagnosticLog.record("BLUR_UNAVAILABLE: "+blurError.getMessage());}
-            DynamicTexture texture = new DynamicTexture(() -> "DualMusicHUD artwork", pixels);
-            minecraft.getTextureManager().register(ID, texture);
+            RuntimeTexture.register(minecraft, ID, raw);
             available = true;
             DiagnosticLog.record("ARTWORK_LOADED " + textureWidth + "x" + textureHeight + " palette=" + Integer.toHexString(palette.primary()) + "/" + Integer.toHexString(palette.secondary()));
         } catch (Exception e) {

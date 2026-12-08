@@ -1,10 +1,8 @@
 package de.dualhud;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 
@@ -29,9 +27,7 @@ public final class CloudBackdrop {
             try{
                 
                 byte[] png=CloudPaletteRaster.cardPng(palette,width,height,0,opacity,false);
-                NativeImage image=NativeImage.read(png);
-                client.getTextureManager().release(WALK_ID);
-                client.getTextureManager().register(WALK_ID,new DynamicTexture(()->"Music Display Walksy clouds",image));
+                RuntimeTexture.register(client, WALK_ID, png);
                 walkReady=true;
             }catch(Exception ex){DiagnosticLog.record("WALKSY_CLOUD_ERROR "+ex.getMessage());}
         }
@@ -45,15 +41,13 @@ public final class CloudBackdrop {
             cardReady=false;
             try {
                 byte[] png=CloudPaletteRaster.cardPng(palette,width,height,radius,opacity,compact);
-                NativeImage image=NativeImage.read(png);
-                client.getTextureManager().release(CARD_ID);
-                client.getTextureManager().register(CARD_ID,new DynamicTexture(()->"Music Display mini album clouds",image));
+                RuntimeTexture.register(client, CARD_ID, png);
                 cardReady=true;
             } catch(Exception ex){
                 DiagnosticLog.record("MINI_CLOUD_ERROR "+ex.getClass().getSimpleName()+" "+ex.getMessage());
             }
         }
-        if(cardReady)ctx.blit(RenderPipelines.GUI_TEXTURED,CARD_ID,0,0,0,0,width,height,width,height,width,height);
+        if(cardReady)ctx.blit(GuiPipeline.TEXTURED,CARD_ID,0,0,0,0,width,height,width,height,width,height);
         else ctx.fillGradient(0,0,width,height,palette.primary(),palette.secondary());
     }
 
@@ -65,16 +59,14 @@ public final class CloudBackdrop {
             ready=false;
             try {
                 byte[] png=CloudPaletteRaster.png(palette);
-                NativeImage image=NativeImage.read(png);
-                client.getTextureManager().release(ID);
-                client.getTextureManager().register(ID,new DynamicTexture(()->"Music Display album clouds",image));
+                RuntimeTexture.register(client, ID, png);
                 ready=true;
             } catch(Exception ex) {
                 DiagnosticLog.record("CLOUD_BACKDROP_ERROR: "+ex.getClass().getSimpleName()+": "+ex.getMessage());
             }
         }
         if(ready) {
-            ctx.blit(RenderPipelines.GUI_TEXTURED,ID,0,0,0,0,w,h,
+            ctx.blit(GuiPipeline.TEXTURED,ID,0,0,0,0,w,h,
                 CloudPaletteRaster.WIDTH,CloudPaletteRaster.HEIGHT,
                 CloudPaletteRaster.WIDTH,CloudPaletteRaster.HEIGHT);
         } else {

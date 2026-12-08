@@ -3,7 +3,7 @@ name: Build Music Display
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'port/26.4']
   pull_request:
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ jobs:
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.7.1'
+          gradle-version: '9.8.2'
 
       - name: Build Windows Media Bridge
         shell: pwsh
@@ -38,12 +38,17 @@ jobs:
 
       - name: Build Minecraft Mod
         shell: pwsh
-        run: gradle clean build --no-daemon
+        run: gradle clean build --no-daemon --stacktrace
+
+      - name: Inspect Minecraft 26.4 rendering API if compilation fails
+        if: failure()
+        shell: pwsh
+        run: gradle inspectMinecraftRenderingApi --no-daemon
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MusicDisplay-Windows
+          name: MusicDisplay-26.4-Windows
           path: build/libs/*.jar
           if-no-files-found: error
 

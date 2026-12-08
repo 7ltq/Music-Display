@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $tools = Join-Path $env:USERPROFILE '.dualmusichud-tools'
-$ver = '9.7.1'
+$ver = '9.8.2'
 $folder = Join-Path $tools "gradle-$ver"
 $bin = Join-Path $folder 'bin\gradle.bat'
 if (Test-Path $bin) { Write-Host "Gradle $ver bereits vorhanden unter $tools"; exit 0 }

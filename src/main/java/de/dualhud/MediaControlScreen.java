@@ -2,7 +2,7 @@ package de.dualhud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -33,7 +33,9 @@ public final class MediaControlScreen extends Screen {
     private boolean inside(double mx,double my,int x,int y,int w,int h){return mx>=x&&mx<=x+w&&my>=y&&my<=y+h;}
     private float position(double mx,int start,int span){return clamp((float)((mx-start)/(double)Math.max(1,span)));}
 
-    @Override public void extractRenderState(GuiGraphicsExtractor ctx,int mouseX,int mouseY,float partialTick){
+    @Override public void extractRenderState(GuiGraphicsExtractor ctx){
+        int mouseX=ctx.mouseX(), mouseY=ctx.mouseY();
+        float partialTick=ctx.partialTicks();
         Minecraft mc=Minecraft.getInstance();
         MediaBridge.Track track=MediaBridge.get(DualMusicHud.config());
         if(track!=null)LyricsService.update(track);
@@ -159,7 +161,7 @@ public final class MediaControlScreen extends Screen {
         blitIcon(g,ICON_CLOSE,x+(w-12)/2,y+(h-12)/2,12,c);
     }
     private void blitIcon(GuiGraphicsExtractor g,Identifier id,int x,int y,int size,int color){
-        g.blit(RenderPipelines.GUI_TEXTURED,id,x,y,0,0,size,size,16,16,16,16,color);
+        g.blit(GuiPipeline.TEXTURED,id,x,y,0,0,size,size,16,16,16,16,color);
     }
 
 

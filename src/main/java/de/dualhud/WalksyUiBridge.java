@@ -2,7 +2,7 @@ package de.dualhud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 import java.lang.reflect.Field;
@@ -131,8 +131,8 @@ final class WalksyUiBridge {
             }
             if(!(textureObj instanceof Identifier tex))return false;
             
-            g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 8, 8, size, size, 64, 64, 64, 64);
-            g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 40, 8, size, size, 64, 64, 64, 64);
+            g.blit(GuiPipeline.TEXTURED, tex, x, y, 8, 8, size, size, 64, 64, 64, 64);
+            g.blit(GuiPipeline.TEXTURED, tex, x, y, 40, 8, size, size, 64, 64, 64, 64);
             return true;
         } catch(ReflectiveOperationException | LinkageError | RuntimeException ignored) { return false; }
     }

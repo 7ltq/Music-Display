@@ -27,14 +27,15 @@ Music Display brings your music into Minecraft with a compact Mini HUD, an expan
 
 ## Requirements
 
-- Minecraft **26.3**
+- Minecraft **26.4**
 - **Fabric** (client side)
 - **Windows** for the included media bridge
-- **WalksyLib** for the integrated settings experience
+- **WalksyLib** (optional, requires a compatible 26.4 release) for the integrated settings and Liquid Glass experience
+- Without WalksyLib, Music Display uses its built-in settings screen and rendering fallback. Do not install the 26.3 WalksyLib build on 26.4.
 
 ## Installation
 
-1. Install a compatible Fabric setup for Minecraft 26.3.
+1. Install a compatible Fabric setup for Minecraft 26.4.
 2. Install the dependencies listed for the version on Modrinth.
 3. Download the Music Display JAR from [Modrinth](https://modrinth.com/mods).
 4. Place the JAR in your Minecraft `mods` folder.
