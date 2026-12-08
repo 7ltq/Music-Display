@@ -40,6 +40,11 @@ jobs:
         shell: pwsh
         run: gradle clean build --no-daemon --stacktrace
 
+      - name: Inspect Minecraft 26.4 rendering API if compilation fails
+        if: failure()
+        shell: pwsh
+        run: gradle inspectMinecraftRenderingApi --no-daemon
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
