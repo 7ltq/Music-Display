@@ -1,13 +1,13 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Music Display - Minecraft 26.3 Build
-set "LOG=%CD%\build-26.3.log"
+title Music Display - Minecraft 26.4 Build
+set "LOG=%CD%\build-26.4.log"
 set "LOG_PATH=%LOG%"
 set "TOOLS=%USERPROFILE%\.dualmusichud-tools"
 set "GRADLE=%TOOLS%\gradle-9.7.1\bin\gradle.bat"
 echo =======================================
-echo Music Display - Minecraft 26.3
+echo Music Display - Minecraft 26.4
 echo =======================================
 echo.
 set "JDK25_HOME="
@@ -93,7 +93,7 @@ for %%F in ("build\libs\*.jar") do (
   if errorlevel 1 set "SOURCE_JAR=%%~fF"
 )
 if not defined SOURCE_JAR (
-  echo [FEHLER] Keine nutzbare Mod-JAR gefunden. Bitte build-26.3.log pruefen.
+  echo [FEHLER] Keine nutzbare Mod-JAR gefunden. Bitte build-26.4.log pruefen.
   goto :bad
 )
 copy /y "%SOURCE_JAR%" "build\libs\Musicdisplay.jar" >nul
@@ -104,6 +104,6 @@ pause
 exit /b 0
 :bad
 echo.
-echo [HINWEIS] Bitte build-26.3.log kontrollieren.
+echo [HINWEIS] Bitte build-26.4.log kontrollieren.
 pause
 exit /b 1

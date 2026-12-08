@@ -3,7 +3,7 @@ name: Build Music Display
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'port/26.4']
   pull_request:
   workflow_dispatch:
 
@@ -43,7 +43,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MusicDisplay-Windows
+          name: MusicDisplay-26.4-Windows
           path: build/libs/*.jar
           if-no-files-found: error
 
