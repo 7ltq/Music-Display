@@ -38,7 +38,7 @@ jobs:
 
       - name: Build Minecraft Mod
         shell: pwsh
-        run: gradle clean build --no-daemon
+        run: gradle clean build --no-daemon --stacktrace
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
