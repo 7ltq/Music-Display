@@ -58,7 +58,7 @@ tasks.register('inspectMinecraftRenderingApi') {
         }
         println 'Minecraft rendering classes:'
         matches.sort().each { println it }
-        def inspect = matches.findAll { it ==~ /.*\.(RenderPipelines|.*GuiPipeline.*|.*DynamicTexture.*|.*NativeImageTexture.*|.*ImageTexture.*|.*TextureManager|GuiGraphicsExtractor|Screen|HudElement|Renderable)/ }
+        def inspect = matches.findAll { it ==~ /.*\.(RenderPipelines|.*GuiPipeline.*|.*DynamicTexture.*|.*NativeImageTexture.*|.*ImageTexture.*|.*TextureManager|.*TextureProvider.*|TextureHandle|TextureResources|TextureContents|GuiGraphicsExtractor|Screen|HudElement|Renderable)/ }
         inspect.sort().each { name ->
             println "----- " + name
             def output = new ByteArrayOutputStream()

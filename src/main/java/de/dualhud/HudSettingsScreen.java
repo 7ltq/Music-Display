@@ -70,7 +70,9 @@ public final class HudSettingsScreen extends Screen {
     private void changed(Runnable action){action.run();cfg().save();}
     private void switchTab(String name){if(!tab.equals(name)){tab=name;expanded="";anim.put("openTab",new Spring(0f));}}
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float partial){
+    @Override public void extractRenderState(GuiGraphicsExtractor g){
+        int mx=g.mouseX(), my=g.mouseY();
+        float partial=g.partialTicks();
         long ns=System.nanoTime();dt=Math.max(.001f,Math.min(.040f,(ns-frameNs)/1_000_000_000f));frameNs=ns;
         clickAreas.clear();sliderAreas.clear();
         pw=Math.min(710,Math.max(285,width-22));ph=Math.min(465,Math.max(255,height-22));

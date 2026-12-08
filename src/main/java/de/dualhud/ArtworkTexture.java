@@ -3,7 +3,7 @@ package de.dualhud;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
@@ -28,13 +28,13 @@ public final class ArtworkTexture {
         update(minecraft);
         if (!available) return;
         if (!WalksyUiBridge.blitRounded(context,ID,x,y,size,textureWidth,textureHeight,Math.min(12,size*.12f)))
-            context.blit(RenderPipelines.GUI_TEXTURED, ID, x, y, 0, 0, size, size, textureWidth, textureHeight, textureWidth, textureHeight);
+            context.blit(GuiPipeline.TEXTURED, ID, x, y, 0, 0, size, size, textureWidth, textureHeight, textureWidth, textureHeight);
     }
 
     
     public static void drawBlurredBackdrop(GuiGraphicsExtractor context, Minecraft minecraft, int width, int height) {
         update(minecraft);
-        if (blurAvailable) context.blit(RenderPipelines.GUI_TEXTURED, BLUR_ID, 0, 0, 0, 0, width, height, 64, 64, 64, 64);
+        if (blurAvailable) context.blit(GuiPipeline.TEXTURED, BLUR_ID, 0, 0, 0, 0, width, height, 64, 64, 64, 64);
     }
 
     public static boolean available(Minecraft minecraft) {

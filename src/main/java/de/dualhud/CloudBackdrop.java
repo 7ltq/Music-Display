@@ -3,7 +3,7 @@ package de.dualhud;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
@@ -53,7 +53,7 @@ public final class CloudBackdrop {
                 DiagnosticLog.record("MINI_CLOUD_ERROR "+ex.getClass().getSimpleName()+" "+ex.getMessage());
             }
         }
-        if(cardReady)ctx.blit(RenderPipelines.GUI_TEXTURED,CARD_ID,0,0,0,0,width,height,width,height,width,height);
+        if(cardReady)ctx.blit(GuiPipeline.TEXTURED,CARD_ID,0,0,0,0,width,height,width,height,width,height);
         else ctx.fillGradient(0,0,width,height,palette.primary(),palette.secondary());
     }
 
@@ -74,7 +74,7 @@ public final class CloudBackdrop {
             }
         }
         if(ready) {
-            ctx.blit(RenderPipelines.GUI_TEXTURED,ID,0,0,0,0,w,h,
+            ctx.blit(GuiPipeline.TEXTURED,ID,0,0,0,0,w,h,
                 CloudPaletteRaster.WIDTH,CloudPaletteRaster.HEIGHT,
                 CloudPaletteRaster.WIDTH,CloudPaletteRaster.HEIGHT);
         } else {
