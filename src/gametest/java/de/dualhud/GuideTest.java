@@ -153,7 +153,14 @@ final class GuideTest {
         });
         c.waitTicks(25);
         c.runOnClient(mc -> check(mc.gui.screen() instanceof TitleScreen,"Completed guide reopened"));
-        c.runOnClient(mc -> FirstRunGuide.open(true));
+        c.runOnClient(mc -> mc.gui.setScreen(WalksyNativeSettings.create(mc.gui.screen())));
+        c.waitTicks(8);
+        c.runOnClient(mc -> {
+            var button=mc.gui.screen().children().stream().filter(main.walksy.lib.core.gui.widget.WLButton.class::isInstance)
+                .map(main.walksy.lib.core.gui.widget.WLButton.class::cast).filter(b -> b.getLabel().equals("Replay tutorial")).findFirst().orElseThrow();
+            var event=click(button.getX()+button.getWidth()/2.0,button.getY()+button.getHeight()/2.0);
+            button.mouseClicked(event,false); button.mouseReleased(event);
+        });
         c.waitTicks(6);
         c.runOnClient(mc -> check(DualMusicHud.config().guideStep==0,"Manual replay"));
         press(c,"Skip guide");

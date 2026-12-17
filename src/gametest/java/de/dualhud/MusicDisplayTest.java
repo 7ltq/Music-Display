@@ -104,7 +104,7 @@ public final class MusicDisplayTest implements FabricClientGameTest {
                 for (int ms = 0; ms <= 30000; ms += 100) {
                     float progress = InterludeDots.progress(ms, 0, 30000);
                     float size = InterludeDots.size(i, progress);
-                    check(size >= previous, "Dot repeats or shrinks before transition");
+                    check(size >= 1 && size <= 1.41f, "Dot growth outside bounds");
                     previous = size;
                 }
                 check(InterludeDots.brightness(i, (i + 1) / 3f) > .99, "Dot never lights");

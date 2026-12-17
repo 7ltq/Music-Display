@@ -21,7 +21,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 
 /** A native WalksyLib page sequence, with profile-local progress. */
 public final class FirstRunGuide {
-    static final String CATEGORY = "Setup";
+    static final String CATEGORY = "Replay tutorial";
     static final String[] STEPS = {"1 / 5 - Welcome", "2 / 5 - Mini HUD", "3 / 5 - Big HUD",
         "4 / 5 - Lyrics", "5 / 5 - Ready"};
     private static Option<String> guidePages;
@@ -85,6 +85,8 @@ public final class FirstRunGuide {
         }
         return false;
     }
+
+    public static void replay() { open(true); }
 
     static void open(boolean restart) {
         var client = Minecraft.getInstance();
@@ -216,7 +218,7 @@ public final class FirstRunGuide {
             case 0 -> "Play a song in Spotify or Apple Music. Music Display detects supported Windows players automatically. Use the arrows above to set up your HUD in five steps.";
             case 2 -> "Press " + DualMusicHud.controlsKeyName() + " in game for the big HUD with artwork, progress and lyrics. Open chat to use the mini HUD buttons and seek bar. Try the big HUD with the button below.";
             case 3 -> "Around You places words nearby. Sky shows groups of words farther away. Timed lyrics enable karaoke and the three-dot countdown. Lyrics depend on the song. In-world lyrics need a loaded world.";
-            default -> "Open settings with " + DualMusicHud.settingsKeyName() + ", big HUD with " + DualMusicHud.controlsKeyName() + ". Find size and position under Edit HUD. Reopen this guide from Appearance or the Setup tab.";
+            default -> "Open settings with " + DualMusicHud.settingsKeyName() + ", big HUD with " + DualMusicHud.controlsKeyName() + ". Find size and position under Edit HUD. Reopen this guide from Appearance or Replay tutorial.";
         };
         float yy=y+61*s;
         for (String line:wrap(c,body,13*s,width-24*s)) {

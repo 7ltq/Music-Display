@@ -23,11 +23,13 @@ final class InterludeDots {
     }
 
     static float brightness(int dot, float progress) {
-        return smooth(progress * 3 - dot);
+        return smooth((progress * 3 - dot) / .78f);
     }
 
     static float size(int dot, float progress) {
-        return 1 + .35f * brightness(dot, progress);
+        float t = Math.max(0, Math.min(1, (progress * 3 - dot) / .78f));
+        float rise = 1 - (float)Math.pow(1-t, 3);
+        return 1 + .35f * rise + .055f * (float)Math.sin(Math.PI*t);
     }
 
     static long[] interval(long position, long duration) {
