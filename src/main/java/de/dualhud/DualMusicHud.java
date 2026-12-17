@@ -49,6 +49,9 @@ public final class DualMusicHud implements ClientModInitializer {
       return config;
    }
 
+   static String settingsKeyName() { return settingsKey.getTranslatedKeyMessage().getString(); }
+   static String controlsKeyName() { return controlsKey.getTranslatedKeyMessage().getString(); }
+
    public static boolean matchesShortcut(InputConstants.Key key) {
       return (settingsKey != null && settingsKey.matches(key)) || (controlsKey != null && controlsKey.matches(key));
    }
@@ -75,6 +78,7 @@ public final class DualMusicHud implements ClientModInitializer {
             }
          );
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)mc -> {
+         FirstRunGuide.tick(mc);
          if (!(mc.gui.screen() instanceof ChatScreen)) {
             miniSeekDragging = false;
          }

@@ -21,7 +21,7 @@ public final class WalksyMusicConfig implements WalksyLibApi {
    private static long previewFadeStartNs;
    private static final long PREVIEW_FADE_NS = 650000000L;
 
-   private static HudConfig cfg() {
+   static HudConfig cfg() {
       HudConfig ready = DualMusicHud.config();
       if (ready != null) {
          return ready;
@@ -34,16 +34,16 @@ public final class WalksyMusicConfig implements WalksyLibApi {
       return earlyConfig;
    }
 
-   private static void update(Runnable change) {
+   static void update(Runnable change) {
       change.run();
       cfg().save();
    }
 
-   private static int scalePercent() {
+   static int scalePercent() {
       return Math.round(cfg().scale * 100.0F);
    }
 
-   private static WalksyMusicConfig.WorldLyricsMode worldMode() {
+   static WalksyMusicConfig.WorldLyricsMode worldMode() {
       try {
          return WalksyMusicConfig.WorldLyricsMode.valueOf(cfg().worldLyricsMode);
       } catch (Exception ignored) {
@@ -51,7 +51,7 @@ public final class WalksyMusicConfig implements WalksyLibApi {
       }
    }
 
-   private static OptionGroup livePreviewGroup() {
+   static OptionGroup livePreviewGroup() {
       return OptionGroup.builder("Live Preview").option(Options.ofPreview("Now Playing", WalksyMusicConfig::drawPreview).build()).build();
    }
 
@@ -64,6 +64,7 @@ public final class WalksyMusicConfig implements WalksyLibApi {
             Category.builder("Appearance")
                .group(
                   OptionGroup.builder("General Options")
+                     .option(Options.ofButton("Open setup guide", () -> FirstRunGuide.open(cfg().guideCompleted)).description("Set up HUD scale, position, big HUD, lyrics and shortcuts step by step.").build())
                      .option(Options.ofBoolean("Music HUD Enabled", () -> cfg().visible, true, v -> update(() -> cfg().visible = v)).build())
                      .option(Options.ofBoolean("Neutral Glass Cards", () -> cfg().neutralCards, false, v -> update(() -> cfg().neutralCards = v)).build())
                      .build()
@@ -122,6 +123,7 @@ public final class WalksyMusicConfig implements WalksyLibApi {
                .group(livePreviewGroup())
                .build()
          )
+         .category(FirstRunGuide.category())
          .build();
    }
 

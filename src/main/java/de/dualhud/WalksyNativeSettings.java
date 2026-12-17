@@ -24,6 +24,28 @@ public final class WalksyNativeSettings {
         return new HudSettingsScreen(parent);
     }
 
+    static boolean selectCategory(Screen screen, String name) {
+        try {
+            Class<?> type = Class.forName("main.walksy.lib.core.gui.WalksyLibPanelScreen");
+            if (!type.isInstance(screen)) return false;
+            var field = type.getDeclaredField("selectedMod");
+            field.setAccessible(true);
+            var mod = (main.walksy.lib.core.mods.Mod) field.get(screen);
+            if (mod == null) return false;
+            var select = type.getDeclaredMethod("selectCategory", main.walksy.lib.api.config.option.Category.class);
+            select.setAccessible(true);
+            for (var category : mod.getConfig().categories()) {
+                if (category.name().equals(name)) {
+                    select.invoke(screen, category);
+                    return true;
+                }
+            }
+        } catch (ReflectiveOperationException | LinkageError error) {
+            DiagnosticLog.record("GUIDE_CATEGORY_UNAVAILABLE " + error);
+        }
+        return false;
+    }
+
     public static void open(Screen parent){Minecraft.getInstance().gui.setScreen(create(parent));}
 
     public static void openAppearance() {

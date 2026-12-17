@@ -6,6 +6,8 @@ Music Display brings your music into Minecraft with a compact Mini HUD, an expan
 
 ## Features
 
+Version 1.0.4 adds an English setup guide inside WalksyLib. On first launch, a native notification appears in the top-right corner with a sound and stays until clicked. The guide follows the selected WalksyLib appearance, glass and accent settings. It covers mini HUD scale, width and position, the big HUD, lyrics and shortcuts. The final forward arrow completes setup. Reopen it from Appearance or the Setup tab.
+
 Version 1.0.3 shows a single three-dot countdown over each instrumental interval. Each dot grows and lights once from left to right, then the indicator collapses before timed vocals resume. Timing follows the playhead, including after seeking. Version 1.0.2 introduced the stronger moving album-color backgrounds.
 
 

@@ -60,6 +60,7 @@ if (project.hasProperty("qa")) {
         environmentVariable 'APPDATA', file('build/run/clientGameTest/isolated-media').absolutePath
         property 'dualmusichud.snapshot', 'true'
         property 'dualmusichud.live', (project.findProperty('qaLive') ?: 'false')
+        property 'dualmusichud.qaNoticeHold', (project.findProperty('qaNoticeHold') ?: 'false')
 
         programArgs '--graphicsBackend', (project.findProperty('qaBackend') ?: 'opengl')
     }
@@ -75,5 +76,17 @@ tasks.register('inspectMinecraftRenderingApi') {
             'net.minecraft.client.gui.GuiGraphicsExtractor', 'net.minecraft.client.renderer.texture.TextureManager',
             'net.minecraft.client.renderer.pipeline.RenderPipelines').inheritIO().start()
         process.waitFor()
+    }
+}
+
+// Isolated native-window check for notifications, which render after GameTest captures.
+if (project.hasProperty('qaVisual')) {
+    loom.runs.register('guidePreview') {
+        client()
+        runDir('build/run/guide-visual')
+        environmentVariable 'APPDATA', file('build/run/guide-visual/isolated-media').absolutePath
+        property 'dualmusichud.snapshot', 'true'
+        property 'dualmusichud.live', 'false'
+        programArgs '--graphicsBackend', 'opengl'
     }
 }

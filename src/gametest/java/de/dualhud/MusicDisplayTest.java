@@ -88,6 +88,7 @@ public final class MusicDisplayTest implements FabricClientGameTest {
                 mc.gui.screen().onClose();
             });
         }
+        GuideTest.run(c);
         c.runOnClient(mc -> fixture("AROUND_YOU"));
         c.runOnClient(mc -> {
             setLyrics("lines", List.of(new LyricsService.Line(30000, "Vocals return", List.of())));

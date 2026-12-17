@@ -7,6 +7,9 @@ import java.nio.file.Path;
 import java.util.Properties;
 
 public final class HudConfig {
+   public boolean guideNoticeAcknowledged = false;
+   public boolean guideCompleted = false;
+   public int guideStep = 0;
    public int x = 12;
    public int y = 12;
    public int width = 280;
@@ -60,6 +63,9 @@ public final class HudConfig {
 
          try (InputStream in = Files.newInputStream(this.path)) {
             p.load(in);
+            this.guideNoticeAcknowledged = Boolean.parseBoolean(p.getProperty("guideNoticeAcknowledged", "false"));
+            this.guideCompleted = Boolean.parseBoolean(p.getProperty("guideCompleted", "false"));
+            this.guideStep = integer(p, "guideStep", 0, 0, 4);
             this.anchor = p.getProperty("anchor", this.anchor);
             this.liquidGlass = Boolean.parseBoolean(p.getProperty("liquidGlass", "true"));
             this.glassHighlights = Boolean.parseBoolean(p.getProperty("glassHighlights", "true"));
@@ -125,6 +131,9 @@ public final class HudConfig {
 
    public void save() {
       Properties p = new Properties();
+      p.setProperty("guideNoticeAcknowledged", Boolean.toString(this.guideNoticeAcknowledged));
+      p.setProperty("guideCompleted", Boolean.toString(this.guideCompleted));
+      p.setProperty("guideStep", Integer.toString(this.guideStep));
       p.setProperty("lyricOffsetMs", this.lyricOffsetMs + "");
       p.setProperty("lyricsTimingVersion", "2");
       p.setProperty("anchor", this.anchor);
