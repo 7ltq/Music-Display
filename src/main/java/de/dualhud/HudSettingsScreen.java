@@ -348,11 +348,7 @@ public final class HudSettingsScreen extends Screen {
             }
         }
         if(track!=null && !singing){
-            var upcoming=LyricsService.upcoming(ms,track.durationMs(),2);
-            long nextStart=Long.MAX_VALUE;
-            for(var line:upcoming){ if(line.startMs()>ms){ nextStart=line.startMs(); break; } }
-            boolean likelyInstrumental = upcoming.isEmpty() || nextStart==Long.MAX_VALUE || nextStart-ms>2200;
-            if(likelyInstrumental && previewFadeLine.isBlank()) DualMusicHud.drawIdleNote(g,tx+1,h-24,AlbumPalette.mix(0xFFFFFFFF,accent,0.18f));
+            if(InterludeDots.visible(track,ms)) InterludeDots.draw(g,tx+1,h-22,4,ms);
         }
         g.pose().popMatrix();
     }

@@ -42,13 +42,13 @@ public final class CloudPaletteRaster {
       double[] radiusX = new double[]{0.4, 0.5, 0.45, 0.46, 0.45};
       double[] radiusY = new double[]{0.49, 0.51, 0.49, 0.43, 0.49};
       double[] strength = new double[]{1.5, 1.88, 1.55, 1.35, 1.25};
-      double motion = time * 0.1;
+      double motion = time * 0.18;
       double[] movingX = new double[5];
       double[] movingY = new double[5];
 
       for (int i = 0; i < 5; i++) {
-         movingX[i] = centerX[i] + 0.19 * Math.sin(motion * 2.1 + i * 1.47) + 0.09 * Math.cos(motion * 1.3 + i * 2.33);
-         movingY[i] = centerY[i] + 0.21 * Math.cos(motion * 1.8 + i * 0.96) + 0.08 * Math.sin(motion * 2.4 + i * 1.21);
+         movingX[i] = centerX[i] + 0.29 * Math.sin(motion * 2.1 + i * 1.47) + 0.09 * Math.cos(motion * 1.3 + i * 2.33);
+         movingY[i] = centerY[i] + 0.30 * Math.cos(motion * 1.8 + i * 0.96) + 0.08 * Math.sin(motion * 2.4 + i * 1.21);
       }
 
       for (int y = 0; y < 144; y++) {
@@ -67,13 +67,13 @@ public final class CloudPaletteRaster {
             double red = 2.0;
             double green = 2.4;
             double blue = 4.0;
-            double total = 0.18;
+            double total = 0.07;
 
             for (int i = 0; i < 5; i++) {
                double dx = (wu - movingX[i]) / radiusX[i];
                double dy = (wv - movingY[i]) / radiusY[i];
                double wave = 1.0 + 0.13 * Math.sin(motion * 3.4 + i * 1.2 + dx * 1.4 - dy * 1.6);
-               double weight = strength[i] * wave * Math.exp(-1.35 * (dx * dx + dy * dy));
+               double weight = strength[i] * wave * Math.exp(-2.05 * (dx * dx + dy * dy));
                red += (tones[i] >>> 16 & 0xFF) * weight;
                green += (tones[i] >>> 8 & 0xFF) * weight;
                blue += (tones[i] & 0xFF) * weight;
@@ -84,9 +84,9 @@ public final class CloudPaletteRaster {
             double ex = Math.abs(u - 0.5) * 2.0;
             double ey = Math.abs(v - 0.5) * 2.0;
             double vignette = 1.0 - 0.25 * Math.min(1.0, (ex * ex + ey * ey) * 0.55);
-            int r = clamp((int)Math.round(red / total * (vignette + shine) * 1.19));
-            int g = clamp((int)Math.round(green / total * (vignette + shine) * 1.19));
-            int b = clamp((int)Math.round(blue / total * (vignette + shine) * 1.19));
+            int r = clamp((int)Math.round(red / total * (vignette + shine) * 1.26));
+            int g = clamp((int)Math.round(green / total * (vignette + shine) * 1.26));
+            int b = clamp((int)Math.round(blue / total * (vignette + shine) * 1.26));
             image.setRGB(x, y, 0xFF000000 | r << 16 | g << 8 | b);
          }
       }

@@ -6,6 +6,9 @@ Music Display brings your music into Minecraft with a compact Mini HUD, an expan
 
 ## Features
 
+Version 1.0.2 adds three sequentially glowing dots during instrumental gaps in timed lyrics, plus stronger moving album-color backgrounds in the HUD, player and preview. Instrumental gaps follow the lyric timestamps and the existing vocal-duration estimate.
+
+
 - **Mini HUD** — A compact player with song title, artist, album artwork, progress, and lyrics.
 - **Expanded HUD** — A larger music view with lyrics, album artwork, and playback controls.
 - **In-World Lyrics** — Display lyrics as floating text in the Minecraft world.

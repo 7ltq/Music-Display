@@ -89,6 +89,39 @@ public final class MusicDisplayTest implements FabricClientGameTest {
             });
         }
         c.runOnClient(mc -> fixture("AROUND_YOU"));
+        c.runOnClient(mc -> {
+            setLyrics("lines", List.of(new LyricsService.Line(30000, "Vocals return", List.of())));
+            var track = new MediaBridge.Track("Spotify", "Orbit", "Studio", "", 0, 120000, true);
+            check(InterludeDots.visible(track, 0), "Intro dots missing");
+            check(InterludeDots.visible(track, 29999), "Dots disappear before vocals");
+            check(!InterludeDots.visible(track, 30000), "Dots overlap vocals");
+            check(!InterludeDots.visible(new MediaBridge.Track("Spotify", "Orbit", "Studio", "", 0, 120000, false), 0), "Paused dots");
+            for (int i = 0; i < 3; i++) {
+                check(InterludeDots.brightness(i, i * .6) > .99, "Dot timing");
+                check(InterludeDots.brightness((i+1)%3, i * .6) < .02, "Dot order");
+            }
+            var a = CloudPaletteRaster.generate(AlbumPalette.SPOTIFY, 0);
+            var b = CloudPaletteRaster.generate(AlbumPalette.SPOTIFY, 2);
+            double change = 0;
+            for (int y=0;y<a.getHeight();y+=4) for(int x=0;x<a.getWidth();x+=4) {
+                int ca=a.getRGB(x,y), cb=b.getRGB(x,y);
+                for(int shift:new int[]{0,8,16}) change+=Math.abs((ca>>>shift&255)-(cb>>>shift&255));
+            }
+            check(change/(192*108*3) > 5, "Background movement too subtle");
+            System.out.println("MUSIC_QA instrumental transitions, dot sequence and gradient motion OK");
+        });
+        c.setScreen(() -> new MediaControlScreen(null));
+        c.waitTicks(8);
+        c.takeScreenshot("instrumental-expanded-a");
+        c.waitTicks(12);
+        c.takeScreenshot("instrumental-expanded-b");
+        c.setScreen(() -> WalksyNativeSettings.create(null));
+        c.waitTicks(15);
+        c.takeScreenshot("instrumental-preview");
+        c.setScreen(() -> new HudDragScreen(null));
+        c.waitTicks(4);
+        c.takeScreenshot("instrumental-mini");
+        c.runOnClient(mc -> fixture("AROUND_YOU"));
         c.waitTicks(5);
         c.setScreen(() -> WalksyNativeSettings.create(null));
         c.waitTicks(20);

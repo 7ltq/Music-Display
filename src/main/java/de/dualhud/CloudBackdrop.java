@@ -16,7 +16,7 @@ public final class CloudBackdrop {
       t.setDaemon(true);
       return t;
    });
-   private static final int MARGIN = 96;
+   private static final int MARGIN = 160;
    private static final CloudBackdrop.Layer MINI_A = new CloudBackdrop.Layer("mini_cloud_a");
    private static final CloudBackdrop.Layer MINI_B = new CloudBackdrop.Layer("mini_cloud_b");
    private static final CloudBackdrop.Layer BIG_A = new CloudBackdrop.Layer("big_cloud_a");
@@ -59,7 +59,7 @@ public final class CloudBackdrop {
 
    private static byte[] cardBytes(AlbumPalette palette, int width, int height, int opacity, double t) {
       try {
-         return CloudPaletteRaster.cardPng(palette, width + 96, height + 96, 0, opacity, false, t);
+         return CloudPaletteRaster.cardPng(palette, width + MARGIN, height + MARGIN, 0, opacity, false, t);
       } catch (Exception ex) {
          DiagnosticLog.record("CLOUD_CARD " + ex);
          return null;
@@ -68,8 +68,8 @@ public final class CloudBackdrop {
 
    private static void card(GuiGraphicsExtractor g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity, boolean walksy) {
       if (width > 0 && height > 0) {
-         int tw = Math.max(8, Math.min(1024, width + 96));
-         int th = Math.max(8, Math.min(512, height + 96));
+         int tw = Math.max(8, Math.min(1024, width + MARGIN));
+         int th = Math.max(8, Math.min(512, height + MARGIN));
          String key = palette.toString() + ":" + width + ":" + height + ":" + opacity;
          CloudBackdrop.Layer a = walksy ? MINI_A : BIG_A;
          CloudBackdrop.Layer b = walksy ? MINI_B : BIG_B;
@@ -81,16 +81,16 @@ public final class CloudBackdrop {
             g.fillGradient(0, 0, width, height, palette.primary(), palette.secondary());
          } else {
             float t = phase();
-            float u1 = xOffset(t, 96, 0);
-            float v1 = yOffset(t, 96, 0);
-            float u2 = xOffset(t, 96, 1);
-            float v2 = yOffset(t, 96, 1);
+            float u1 = xOffset(t, MARGIN, 0);
+            float v1 = yOffset(t, MARGIN, 0);
+            float u2 = xOffset(t, MARGIN, 1);
+            float v2 = yOffset(t, MARGIN, 1);
             if (ra && !WalksyUiBridge.blitRoundedScrollingCard(g, a.id, u1, v1, width, height, tw, th, radius, -1)) {
                blitCard(g, a.id, width, height, tw, th, u1, v1, -1);
             }
 
             if (rb && animate()) {
-               int layerOpacity = Math.round((0.32F + 0.2F * (0.5F + 0.5F * (float)Math.sin(t * 0.45F))) * 255.0F);
+               int layerOpacity = Math.round((0.18F + 0.68F * (0.5F + 0.5F * (float)Math.sin(t * 0.45F))) * 255.0F);
                int tint = layerOpacity << 24 | 16777215;
                if (!WalksyUiBridge.blitRoundedScrollingCard(g, b.id, u2, v2, width, height, tw, th, radius, tint)) {
                   blitCard(g, b.id, width, height, tw, th, u2, v2, tint);
@@ -125,7 +125,7 @@ public final class CloudBackdrop {
 
       if (b) {
          float t = phase();
-         int opacity = a ? Math.round((0.32F + 0.42F * (0.5F + 0.5F * (float)Math.sin(t * 0.75F))) * 255.0F) : 255;
+         int opacity = a ? Math.round((0.10F + 0.80F * (0.5F + 0.5F * (float)Math.sin(t * 0.75F))) * 255.0F) : 255;
          canvas.blit(PREVIEW_B.id, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F, opacity << 24 | 16777215);
       }
 
@@ -205,7 +205,7 @@ public final class CloudBackdrop {
             graphics.disableScissor();
          }
 
-         graphics.fillGradient(0, 0, width, height, 134217728, 754974720);
+         graphics.fillGradient(0, 0, width, height, 0x04000000, 0x20000000);
       }
    }
 

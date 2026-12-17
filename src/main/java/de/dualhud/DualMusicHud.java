@@ -340,18 +340,7 @@ public final class DualMusicHud implements ClientModInitializer {
                }
 
                boolean singingNow = live && active != null && LyricsService.vocalActive(active, lyricTime);
-               List<LyricsService.TimedLine> upcoming = live ? LyricsService.upcoming(lyricTime, duration, 2) : List.of();
-               long nextStart = Long.MAX_VALUE;
-
-               for (LyricsService.TimedLine entry : upcoming) {
-                  if (entry.startMs() > lyricTime) {
-                     nextStart = entry.startMs();
-                     break;
-                  }
-               }
-
-               boolean likelyInstrumental = live && (upcoming.isEmpty() || nextStart == Long.MAX_VALUE || nextStart - lyricTime > 2200L);
-               boolean instrumental = live && !singingNow && likelyInstrumental;
+               boolean instrumental = InterludeDots.visible(track, lyricTime);
                if (!singingNow) {
                   line = "";
                }
@@ -407,13 +396,7 @@ public final class DualMusicHud implements ClientModInitializer {
 
                   ctx.pose().popMatrix();
                } else if (instrumental) {
-                  double seconds = System.nanoTime() / 1.0E9;
-                  float pulse = (float)(0.96 + 0.04 * Math.sin(seconds * 3.3));
-                  ctx.pose().pushMatrix();
-                  ctx.pose().translate(18.0F, 120.0F);
-                  ctx.pose().scale(pulse, pulse);
-                  drawIdleNote(ctx, 0.0F, 0.0F, AlbumPalette.mix(-1, palette.accent(), 0.18F));
-                  ctx.pose().popMatrix();
+                  InterludeDots.draw(ctx, 15, 123, 5, lyricTime);
                } else if (!line.isBlank()) {
                   hudText(ctx, mc, wrapped[0], 14, 119, -1515024, true);
                   if (!wrapped[1].isBlank()) {
@@ -421,7 +404,7 @@ public final class DualMusicHud implements ClientModInitializer {
                   }
                }
 
-               if (!preview && !miniFadeFirst.isBlank()) {
+               if (!preview && !instrumental && !miniFadeFirst.isBlank()) {
                   float fadeProgress = Math.max(0.0F, 1.0F - (float)(System.nanoTime() - miniFadeStartedNs) / 3.4E8F);
                   fadeProgress *= fadeProgress;
                   if (fadeProgress <= 0.0F) {

@@ -218,7 +218,11 @@ public final class WalksyMusicConfig implements WalksyLibApi {
                }
             }
 
-            if (!previewFadeText.isBlank()) {
+            boolean instrumental = config.lyricsEnabled && InterludeDots.visible(track, ms);
+            if (instrumental) {
+               InterludeDots.draw(canvas.graphics().context().extractor(), tx, lyricY - 5 * scale, 4 * scale, ms);
+            }
+            if (!instrumental && !previewFadeText.isBlank()) {
                float progress = (float)(now - previewFadeStartNs) / 6.5E8F;
                if (progress >= 1.0F) {
                   previewFadeText = "";

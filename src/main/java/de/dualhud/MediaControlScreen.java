@@ -156,52 +156,40 @@ public final class MediaControlScreen extends Screen {
          }
 
          this.wasSinging = singing;
-         List<LyricsService.TimedLine> upcoming = track != null ? LyricsService.upcoming(lyricTime, track.durationMs(), 2) : List.of();
-         long nextStart = Long.MAX_VALUE;
-
-         for (LyricsService.TimedLine entry : upcoming) {
-            if (entry.startMs() > lyricTime) {
-               nextStart = entry.startMs();
-               break;
-            }
-         }
-
-         boolean instrumental = !singing && (upcoming.isEmpty() || nextStart == Long.MAX_VALUE || nextStart - lyricTime > 2200L);
+         boolean instrumental = InterludeDots.visible(track, lyricTime);
          if (instrumental) {
-            float pulse = (float)(0.98 + 0.035 * Math.sin(pos * 0.008));
-            ctx.pose().pushMatrix();
-            ctx.pose().translate(lyricX + 12, lyricY + 8);
-            ctx.pose().scale(pulse * 1.0F, pulse * 1.0F);
-            DualMusicHud.drawIdleNote(ctx, 0.0F, 0.0F, AlbumPalette.mix(-1, pal.accent(), 0.26F));
-            ctx.pose().popMatrix();
+            InterludeDots.draw(ctx, lyricX, lyricY + 5, 6, lyricTime);
          }
 
+         int instrumentalRow = 1;
          for (int i = 0; i < visible.size(); i++) {
             LyricsService.TimedLine entry = visible.get(i);
             boolean focus = DualMusicHud.config().lyricsFocus;
             float scale = i == 0 ? Math.max(1.32F, Math.min(1.84F, lyricWidth / 195.0F)) : (focus ? 1.1F : 1.22F);
             String shown = this.ellipsize(entry.text(), (int)(lyricWidth / scale));
             int yy = lyricY + i * lyricStep;
-            if (!instrumental || i != 0) {
-               if (i == 0 && lyricTime >= entry.startMs()) {
-                  float frontier = entry.wordTimes().isEmpty()
-                     ? shown.length()
-                        * (float)Math.max(
-                           0.0, Math.min(1.0, (double)(lyricTime - entry.startMs()) / Math.max(1L, LyricsService.vocalEndMs(entry) - entry.startMs()))
-                        )
-                     : LyricsService.frontierForWords(entry, lyricTime, shown);
-                  if (DualMusicHud.config().karaokeWave) {
-                     this.drawKaraokeLine(ctx, shown, lyricX, yy, pal.accent(), scale, frontier);
-                  } else {
-                     this.info(ctx, shown, lyricX, yy, -330241, true);
-                  }
+            if (instrumental) {
+               if (entry.startMs() <= lyricTime) continue;
+               yy = lyricY + instrumentalRow++ * lyricStep;
+            }
+            if (i == 0 && lyricTime >= entry.startMs()) {
+               float frontier = entry.wordTimes().isEmpty()
+                  ? shown.length()
+                     * (float)Math.max(
+                        0.0, Math.min(1.0, (double)(lyricTime - entry.startMs()) / Math.max(1L, LyricsService.vocalEndMs(entry) - entry.startMs()))
+                     )
+                  : LyricsService.frontierForWords(entry, lyricTime, shown);
+               if (DualMusicHud.config().karaokeWave) {
+                  this.drawKaraokeLine(ctx, shown, lyricX, yy, pal.accent(), scale, frontier);
                } else {
-                  this.info(ctx, shown, lyricX, yy, i == 0 ? -1054732 : (focus ? 1709364713 : -1797073431), false);
+                  this.info(ctx, shown, lyricX, yy, -330241, true);
                }
+            } else {
+               this.info(ctx, shown, lyricX, yy, i == 0 ? -1054732 : (focus ? 1709364713 : -1797073431), false);
             }
          }
 
-         if (!this.fadingText.isBlank()) {
+         if (!instrumental && !this.fadingText.isBlank()) {
             float fraction = Math.max(0.0F, 1.0F - (float)(System.nanoTime() - this.fadeBegan) / 3.4E8F);
             fraction *= fraction;
             if (fraction <= 0.0F) {
