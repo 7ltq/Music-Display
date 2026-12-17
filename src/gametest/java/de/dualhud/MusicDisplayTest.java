@@ -96,10 +96,22 @@ public final class MusicDisplayTest implements FabricClientGameTest {
             check(InterludeDots.visible(track, 29999), "Dots disappear before vocals");
             check(!InterludeDots.visible(track, 30000), "Dots overlap vocals");
             check(!InterludeDots.visible(new MediaBridge.Track("Spotify", "Orbit", "Studio", "", 0, 120000, false), 0), "Paused dots");
+            long[] interval = InterludeDots.interval(15000, 120000);
+            check(interval[0] == 0 && interval[1] == 30000, "Intro interval");
             for (int i = 0; i < 3; i++) {
-                check(InterludeDots.brightness(i, i * .6) > .99, "Dot timing");
-                check(InterludeDots.brightness((i+1)%3, i * .6) < .02, "Dot order");
+                float previous = 1;
+                for (int ms = 0; ms <= 30000; ms += 100) {
+                    float progress = InterludeDots.progress(ms, 0, 30000);
+                    float size = InterludeDots.size(i, progress);
+                    check(size >= previous, "Dot repeats or shrinks before transition");
+                    previous = size;
+                }
+                check(InterludeDots.brightness(i, (i + 1) / 3f) > .99, "Dot never lights");
+                check(InterludeDots.size(i, 1) > 1.34, "Dot never grows");
             }
+            check(InterludeDots.brightness(2, .5f) == 0, "Last dot starts too early");
+            check(InterludeDots.brightness(0, .9f) == 1, "First dot repeats");
+            check(InterludeDots.progress(5000, 0, 30000) < InterludeDots.progress(15000, 0, 30000), "Seek timing");
             var a = CloudPaletteRaster.generate(AlbumPalette.SPOTIFY, 0);
             var b = CloudPaletteRaster.generate(AlbumPalette.SPOTIFY, 2);
             double change = 0;
@@ -108,13 +120,24 @@ public final class MusicDisplayTest implements FabricClientGameTest {
                 for(int shift:new int[]{0,8,16}) change+=Math.abs((ca>>>shift&255)-(cb>>>shift&255));
             }
             check(change/(192*108*3) > 5, "Background movement too subtle");
-            System.out.println("MUSIC_QA instrumental transitions, dot sequence and gradient motion OK");
+            System.out.println("MUSIC_QA instrumental transitions, single countdown and gradient motion OK");
         });
         c.setScreen(() -> new MediaControlScreen(null));
-        c.waitTicks(8);
-        c.takeScreenshot("instrumental-expanded-a");
-        c.waitTicks(12);
-        c.takeScreenshot("instrumental-expanded-b");
+        for (int step = 0; step < 3; step++) {
+            final int point = step * 9000 + 5000;
+            c.runOnClient(mc -> {
+                var f = MediaBridge.class.getDeclaredField("lastRead");
+                f.setAccessible(true);
+                f.setLong(null, 0);
+                var id = MediaBridge.class.getDeclaredField("lastIdentity");
+                id.setAccessible(true);
+                id.set(null, "");
+                Files.writeString(DIR.resolve("media.json"),
+                    "{\"provider\":\"Spotify\",\"title\":\"Orbit\",\"artist\":\"Studio\",\"durationMs\":120000,\"positionMs\":" + point + ",\"playing\":true}");
+            });
+            c.waitTicks(3);
+            c.takeScreenshot("countdown-" + step);
+        }
         c.setScreen(() -> WalksyNativeSettings.create(null));
         c.waitTicks(15);
         c.takeScreenshot("instrumental-preview");
