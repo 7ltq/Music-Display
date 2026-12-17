@@ -72,7 +72,6 @@ public final class HudSettingsScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor g){
         int mx=g.mouseX(), my=g.mouseY();
-        float partial=g.partialTicks();
         long ns=System.nanoTime();dt=Math.max(.001f,Math.min(.040f,(ns-frameNs)/1_000_000_000f));frameNs=ns;
         clickAreas.clear();sliderAreas.clear();
         pw=Math.min(710,Math.max(285,width-22));ph=Math.min(465,Math.max(255,height-22));
@@ -142,9 +141,10 @@ public final class HudSettingsScreen extends Screen {
                     ()->changed(()->cfg().karaokeWave=!cfg().karaokeWave),cx,y,cw,step,mx,my);y+=step;
                 toggle(g,"lyricsFocus","Lyrics Focus","Dim upcoming lines, highlight current lyrics",cfg().lyricsFocus,
                     ()->changed(()->cfg().lyricsFocus=!cfg().lyricsFocus),cx,y,cw,step,mx,my);y+=step;
-                toggle(g,"inWorldLyrics","In-World Lyrics","World-space particles (renderer not ready)",cfg().inWorldLyrics,
+                toggle(g,"inWorldLyrics","In-World Lyrics","Floating lyrics in the world",cfg().inWorldLyrics,
                     ()->changed(()->cfg().inWorldLyrics=!cfg().inWorldLyrics),cx,y,cw,step,mx,my);y+=step;
-                text(g,"Lyrics follow your view; F5 placement is experimental.",cx+8,y+9,11,0xFFA3B3C5,false);
+                select(g,"worldLyricsMode","World lyrics mode",cfg().worldLyricsMode,cx,y,cw,step,mx,my);y+=step;
+                text(g,"Environment-aware placement (experimental)",cx+8,y+9,11,0xFFA3B3C5,false);
             }
             case "Animations" -> {
                 select(g,"motionPreset","Motion style",cfg().motionPreset,cx,y,cw,step,mx,my);y+=step;
@@ -179,7 +179,7 @@ public final class HudSettingsScreen extends Screen {
         catch(Exception e){return "7ltq";}
     }
     private int dropX,dropY,dropW;
-    private String[] choices(String key){return "motionPreset".equals(key)?new String[]{"SPRING","SMOOTH","OFF"}:new String[]{"CRYSTAL","FROSTED","SOFT"};}
+    private String[] choices(String key){return "worldLyricsMode".equals(key)?new String[]{"AROUND_YOU","SKY"}:"motionPreset".equals(key)?new String[]{"SPRING","SMOOTH","OFF"}:new String[]{"CRYSTAL","FROSTED","SOFT"};}
     
     private void liquidControl(GuiGraphicsExtractor g,float x,float y,float w,float h,float radius,
                                boolean active,boolean hover){
@@ -219,6 +219,7 @@ public final class HudSettingsScreen extends Screen {
             text(g,value,dropX+14,yy+10,12,0xFFEAF4FF,false);
             register(dropX,yy,dropW,rh,()->changed(()->{
                 if("motionPreset".equals(key))cfg().motionPreset=value;
+                else if("worldLyricsMode".equals(key))cfg().worldLyricsMode=value;
                 else cfg().glassPreset=value;
                 expanded="";
             }));

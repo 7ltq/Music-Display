@@ -20,6 +20,11 @@ public final class BridgeSupervisor {
             DiagnosticLog.record("AUTO_BRIDGE_UNAVAILABLE_NON_WINDOWS");
             return;
         }
+        if (Boolean.getBoolean("dualmusichud.snapshot")) {
+            if (!Boolean.getBoolean("dualmusichud.live")) return;
+            if (!Path.of(System.getenv("APPDATA")).endsWith("isolated-media"))
+                throw new IllegalStateException("Media test directory is not isolated");
+        }
         Thread worker = new Thread(BridgeSupervisor::watch, "DualMusicHUD-BridgeSupervisor");
         worker.setDaemon(true);
         worker.start();
@@ -53,12 +58,15 @@ public final class BridgeSupervisor {
                 Files.createDirectories(logDir);
                 Path out = logDir.resolve("bridge-process.log");
                 ProcessBuilder pb = new ProcessBuilder(exe.toString());
+                boolean snapshot = Boolean.getBoolean("dualmusichud.snapshot");
+                if (snapshot) pb.command().addAll(java.util.List.of("--snapshot", exe.getParent().getParent().toString()));
                 pb.directory(exe.getParent().toFile());
                 pb.redirectErrorStream(true);
                 pb.redirectOutput(ProcessBuilder.Redirect.appendTo(out.toFile()));
                 child = pb.start();
                 DiagnosticLog.record("AUTO_BRIDGE_STARTED pid=" + child.pid());
                 int code = child.waitFor();
+                if (snapshot) return;
                 DiagnosticLog.record("AUTO_BRIDGE_EXIT exitCode=" + code + " restartingAfter5Seconds");
             } catch (Exception e) {
                 DiagnosticLog.record("AUTO_BRIDGE_PROCESS_ERROR " + e.getClass().getSimpleName() + " " + e.getMessage());

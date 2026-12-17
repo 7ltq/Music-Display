@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "de.dualhud.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MusicSkyPassMixin", "MusicShortcutMixin"],
+  "injectors": {"defaultRequire": 1}
+}

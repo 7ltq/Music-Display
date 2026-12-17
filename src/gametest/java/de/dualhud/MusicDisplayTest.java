@@ -1,0 +1,176 @@
+package de.dualhud;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import de.dualhud.world.MusicWorldLyricsRenderer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+
+public final class MusicDisplayTest implements FabricClientGameTest {
+    private static final Path ROOT = Path.of(System.getenv("APPDATA"));
+    private static final Path DIR = ROOT.resolve("DualMusicHUD");
+
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+
+    private static void setLyrics(String field, Object value) throws Exception {
+        var f = LyricsService.class.getDeclaredField(field);
+        f.setAccessible(true);
+        f.set(null, value);
+    }
+
+    private static void fixture(String mode) throws Exception {
+        var config = DualMusicHud.config();
+        config.inWorldLyrics = true;
+        config.worldLyricsMode = mode;
+        setLyrics("current", "OrbitStudio120000");
+        setLyrics("requested", "OrbitStudio120000");
+        setLyrics("retryAfterMs", Long.MAX_VALUE);
+        List<LyricsService.Line> lyrics = new ArrayList<>();
+        for (long i = 0; i < 120000; i += 2400) {
+            lyrics.add(new LyricsService.Line(i, "Hello мир music display", List.of(i, i+600, i+1200, i+1800)));
+        }
+        setLyrics("lines", lyrics);
+        setLyrics("plainLines", List.of());
+        Files.writeString(DIR.resolve("media.json"),
+            "{\"provider\":\"Spotify\",\"title\":\"Orbit\",\"artist\":\"Studio\",\"durationMs\":120000,\"positionMs\":0,\"playing\":true}");
+    }
+
+    // At the default 854x480 test resolution, the album cover is 90 GUI units wide.
+    private static void verifyCommands(String seek) throws Exception {
+        try (var files = Files.list(DIR.resolve("commands"))) {
+            List<String> commands = new ArrayList<>();
+            for (var f : files.toList()) {
+                commands.add(Files.readString(f));
+                Files.delete(f);
+            }
+            check(commands.size() == 4 && commands.containsAll(List.of("previous","toggle","next",seek)),
+                "Unexpected player commands " + commands);
+        }
+    }
+
+    @Override public void runTest(ClientGameTestContext c) {
+        try {
+            exercise(c);
+        } catch (Exception ex) {
+            throw new AssertionError(ex);
+        }
+    }
+
+    private void exercise(ClientGameTestContext c) throws Exception {
+        check(ROOT.endsWith("isolated-media") && Boolean.getBoolean("dualmusichud.snapshot"), "Isolation required");
+        c.runOnClient(mc -> {
+            Files.createDirectories(DIR);
+            if (Boolean.getBoolean("dualmusichud.live")) {
+                var media = DIR.resolve("media.json");
+                check(Files.isRegularFile(media) && System.currentTimeMillis() - Files.getLastModifiedTime(media).toMillis() < 60000, "Windows snapshot missing");
+                Files.setLastModifiedTime(media, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis()));
+                var track = MediaBridge.get(DualMusicHud.config());
+                check(track != null && track.provider().equals("Spotify") && !track.title().isBlank()
+                    && !track.artist().isBlank() && track.durationMs() > 0, "Spotify metadata");
+                check(ArtworkTexture.available(mc), "Spotify cover");
+                System.out.println("MUSIC_QA Spotify metadata and cover OK, playing=" + track.playing());
+            }
+        });
+        if (Boolean.getBoolean("dualmusichud.live")) {
+            c.setScreen(() -> new MediaControlScreen(null));
+            c.waitTicks(45);
+            c.runOnClient(mc -> {
+                System.out.println("MUSIC_QA live lyrics timed=" + LyricsService.hasSyncedLyrics()
+                    + " plain=" + LyricsService.hasPlainLyrics());
+                mc.gui.screen().onClose();
+            });
+        }
+        c.runOnClient(mc -> fixture("AROUND_YOU"));
+        c.waitTicks(5);
+        c.setScreen(() -> WalksyNativeSettings.create(null));
+        c.waitTicks(20);
+        c.runOnClient(mc -> check(mc.gui.screen().getClass().getName().endsWith("WalksyLibPanelScreen"), "Native Walksy settings"));
+        c.takeScreenshot("walksy");
+        c.setScreen(() -> new HudDragScreen(null));
+        c.waitTicks(8);
+        c.takeScreenshot("edit");
+        int oldX = c.computeOnClient(mc -> DualMusicHud.hudBounds(mc.gui.screen().width, mc.gui.screen().height)[0]);
+        c.getInput().pressKey(InputConstants.KEY_LEFT);
+        c.waitTicks(2);
+        c.runOnClient(mc -> {
+            mc.gui.screen().onClose();
+            var cfg = DualMusicHud.config();
+            var reloaded = new HudConfig(FabricLoader.getInstance().getConfigDir().resolve("dual-music-hud.properties"));
+            check(cfg.x == oldX - 1 && reloaded.x == cfg.x && reloaded.y == cfg.y && "FREE".equals(reloaded.anchor), "HUD persistence");
+        });
+        c.setScreen(() -> new MediaControlScreen(null));
+        c.waitTicks(16);
+        c.takeScreenshot("expanded");
+        c.runOnClient(mc -> {
+            var player = (MediaControlScreen) mc.gui.screen();
+            Files.writeString(DIR.resolve("bridge-queue-heartbeat.txt"), "test");
+            var left = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
+            for (int x : new int[]{40,82,124}) {
+                check(player.mouseClicked(new MouseButtonEvent(x, player.height - 16, left), false), "Expanded button");
+            }
+            var seek = new MouseButtonEvent(67, player.height - 60, left);
+            check(player.mouseClicked(seek, false) && player.mouseReleased(seek), "Expanded seek");
+            verifyCommands("seek:60000");
+            check(WalksyUiBridge.width("Music", 12, false) > 0, "Walksy fonts");
+            setLyrics("lines", List.of());
+            setLyrics("plainLines", List.of("Hello world", "Привет мир", "Text without timestamps"));
+            check(LyricsService.hasPlainLyrics(), "Plain fallback");
+        });
+        c.waitTicks(8);
+        c.takeScreenshot("plain");
+        c.runOnClient(mc -> mc.gui.screen().onClose());
+        try (var world = c.worldBuilder().create()) {
+            c.runOnClient(mc -> {
+                DualMusicHud.config().scale = 0.6F;
+                DualMusicHud.config().anchor = "BOTTOM_RIGHT";
+            });
+            c.getInput().lookAt(0, -10);
+            for (var mode : List.of("AROUND_YOU", "SKY")) {
+                c.runOnClient(mc -> fixture(mode));
+                c.waitTicks(14);
+                c.runOnClient(mc -> {
+                    check(MusicWorldLyricsRenderer.enabled(), "World renderer disabled");
+                    var f = MusicWorldLyricsRenderer.class.getDeclaredField("FRAME_GLYPHS");
+                    f.setAccessible(true);
+                    check(!((List<?>) f.get(null)).isEmpty(), mode + " missing glyphs");
+                });
+                c.takeScreenshot(mode);
+                System.out.println("MUSIC_QA " + mode + " glyphs OK");
+            }
+            c.getInput().pressKey(InputConstants.KEY_I);
+            c.waitForScreen(MediaControlScreen.class);
+            c.runOnClient(mc -> mc.gui.screen().onClose());
+            c.waitTicks(3);
+            c.getInput().pressKey(InputConstants.KEY_O);
+            c.waitTicks(6);
+            c.runOnClient(mc -> {
+                check(mc.gui.screen().getClass().getName().endsWith("WalksyLibPanelScreen"), "Settings shortcut " + mc.gui.screen());
+                mc.gui.screen().onClose();
+            });
+            c.waitTicks(6);
+            c.runOnClient(mc -> {
+                var cfg = DualMusicHud.config();
+                fixture("SKY");
+                cfg.anchor = "FREE";
+                cfg.x = cfg.y = 12;
+                cfg.scale = 1;
+                Files.writeString(DIR.resolve("bridge-queue-heartbeat.txt"), "test");
+                for (int x : new int[]{154,186,218})
+                    check(DualMusicHud.handleChatMouseClick(12+x,100,InputConstants.MOUSE_BUTTON_LEFT,800,600), "Mini player click");
+                check(DualMusicHud.handleChatMouseClick(119,82,InputConstants.MOUSE_BUTTON_LEFT,800,600), "Seek start");
+                check(DualMusicHud.handleChatMouseDrag(203,82,800,600), "Seek drag");
+                check(DualMusicHud.handleChatMouseRelease(278,82,800,600), "Seek release");
+                verifyCommands("seek:120000");
+            });
+        }
+        System.out.println("MUSIC_QA PASS");
+    }
+}

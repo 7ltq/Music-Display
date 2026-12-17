@@ -6,72 +6,74 @@ repositories {
     maven { url = 'https://maven.fabricmc.net/' }
     maven { url = 'https://maven.terraformersmc.com/releases/' }
     maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
-
 }
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    compileOnly "maven.modrinth:mOgUt4GM:zgoBtnjP"
-    compileOnly files("libs/walksylib-compile-api.jar")
+    compileOnly "com.terraformersmc:modmenu:22.0.0-rc.1"
+    implementation "maven.modrinth:walksylib:YTq4eCYX" // 2.0.10+26.4
     implementation 'net.java.dev.jna:jna:5.17.0'
     include 'net.java.dev.jna:jna:5.17.0'
     implementation 'net.java.dev.jna:jna-platform:5.17.0'
     include 'net.java.dev.jna:jna-platform:5.17.0'
-
-
 }
 processResources {
     inputs.property 'version',project.version
     filesMatching('fabric.mod.json') { expand 'version':project.version }
 }
-tasks.withType(JavaCompile).configureEach { options.release = 25 }
+tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(25); withSourcesJar() }
 
 tasks.named('processResources') {
-    from('WindowsMediaBridge/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/WindowsMediaBridge.exe') {
+    def bridge = file('WindowsMediaBridge/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/WindowsMediaBridge.exe')
+    doFirst {
+        if (!bridge.isFile()) throw new GradleException('Publish WindowsMediaBridge first (see README or run build.bat).')
+    }
+    from(bridge) {
         into 'dualmusichud/native'
     }
-
 }
 
-tasks.matching { it.name == 'remapJar' }.configureEach {
+jar {
     archiveFileName = 'Musicdisplay.jar'
+    from('LICENSE')
 }
 
+if (project.hasProperty("qa")) {
+    fabricApi.configureTests {
+        createSourceSet = true
+        modId = 'musicdisplay_test'
+        enableClientGameTests = true
+    }
+    if (project.hasProperty("qaJar")) {
+        // Load the packaged client instead of Gradle's loose classes and resources.
+        sourceSets.main.java.setSrcDirs([])
+        sourceSets.main.resources.setSrcDirs([])
+        tasks.named('processResources') { enabled = false }
+        dependencies { gametestImplementation files(project.property("qaJar")) }
+    }
+    if (project.hasProperty("qaMenu")) {
+        dependencies { gametestRuntimeOnly "com.terraformersmc:modmenu:22.0.0-rc.1" }
+    }
+    loom.runs.clientGameTest {
+        environmentVariable 'APPDATA', file('build/run/clientGameTest/isolated-media').absolutePath
+        property 'dualmusichud.snapshot', 'true'
+        property 'dualmusichud.live', (project.findProperty('qaLive') ?: 'false')
 
- // Diagnostic for the new Minecraft GUI and texture APIs. No sources are modified.
+        programArgs '--graphicsBackend', (project.findProperty('qaBackend') ?: 'opengl')
+    }
+}
+
+// Used by the Windows workflow to report API signatures if compilation fails.
 tasks.register('inspectMinecraftRenderingApi') {
     doLast {
-        def cp = sourceSets.main.compileClasspath
-        def matches = [] as Set
-        cp.files.findAll { it.name.endsWith('.jar') }.each { file ->
-            new java.util.zip.ZipFile(file).withCloseable { zip ->
-                zip.entries().each { e ->
-                    if (e.name.endsWith('.class') && !e.name.contains('$') &&
-                        (e.name ==~ /.*\/(RenderPipelines|.*GuiPipeline.*|.*DynamicTexture.*|.*Texture.*|GuiGraphicsExtractor|Screen|HudElement|Renderable)\.class/) &&
-                        (e.name.startsWith('net/minecraft/client/') || e.name.startsWith('com/mojang/blaze3d/') || e.name.startsWith('net/fabricmc/fabric/api/client/rendering/'))) {
-                        matches.add(e.name.replace('/', '.').replace('.class', ''))
-                    }
-                }
-            }
-        }
-        println 'Minecraft rendering classes:'
-        matches.sort().each { println it }
-        def inspect = matches.findAll { it ==~ /.*\.(RenderPipelines|.*GuiPipeline.*|.*DynamicTexture.*|.*NativeImageTexture.*|.*ImageTexture.*|.*TextureManager|.*TextureProvider.*|TextureHandle|TextureResources|TextureContents|GuiGraphicsExtractor|Screen|HudElement|Renderable)/ }
-        inspect.sort().each { name ->
-            println "----- " + name
-            def output = new ByteArrayOutputStream()
-            def javap = new File(System.getProperty('java.home'), 'bin/javap.exe')
-            def process = new ProcessBuilder(javap.absolutePath, '-classpath', cp.asPath, '-protected', name).redirectErrorStream(true).start()
-            process.inputStream.transferTo(output)
-            process.waitFor()
-            /*
-                commandLine javap.absolutePath, '-classpath', cp.asPath, '-protected', name
-                standardOutput = output
-                ignoreExitValue = true
-            } */
-            println output.toString('UTF-8')
-        }
+        def client = sourceSets.main.compileClasspath.files.find { it.name.startsWith('minecraft-') }
+        if (client == null) throw new GradleException('Minecraft compile dependency not found')
+        def javap = new File(System.getProperty('java.home'), 'bin/javap.exe')
+        def process = new ProcessBuilder(javap.absolutePath, '-classpath', client.absolutePath, '-protected',
+            'net.minecraft.client.gui.GuiGraphicsExtractor', 'net.minecraft.client.renderer.texture.TextureManager',
+            'net.minecraft.client.renderer.pipeline.RenderPipelines').inheritIO().start()
+        process.waitFor()
     }
 }

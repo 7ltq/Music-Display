@@ -2,7 +2,7 @@ package de.dualhud;
 
 import net.minecraft.client.Minecraft;
 
-final class UiTheme {
+public final class UiTheme {
     private UiTheme() {}
     private static AlbumPalette palette() {
         try {
@@ -13,7 +13,7 @@ final class UiTheme {
         } catch (Exception ignored) {}
         return null;
     }
-    static int accent(HudConfig config) {
+    public static int accent(HudConfig config) {
         AlbumPalette pal = palette();
         return pal != null ? pal.accent() : 0xFFF4F6FB;
     }

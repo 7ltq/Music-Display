@@ -28,7 +28,6 @@ final class RuntimeTexture extends TextureProvider2d {
 
     static void register(Minecraft client, Identifier id, byte[] imageBytes) {
         var manager = client.getTextureManager();
-        manager.release(id);
         manager.registerProvider(id, new RuntimeTexture(imageBytes));
         manager.getTexture(id);
     }

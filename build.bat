@@ -73,7 +73,7 @@ if not exist "%CD%\WindowsMediaBridge\bin\Release\net8.0-windows10.0.19041.0\win
   echo [FEHLER] WindowsMediaBridge.exe wurde nicht erstellt.
   goto :bad
 )
-echo [INFO] WalksyLib ist eine optionale Mod-Abhaengigkeit. Kein ReGlass-Download.
+echo [INFO] WalksyLib und Fabric API fuer Minecraft 26.4 werden benoetigt.
 echo [INFO] Starte Fabric Build. Log: %LOG%
 call "%GRADLE%" --no-daemon clean build --stacktrace > "%LOG%" 2>&1
 if errorlevel 1 (

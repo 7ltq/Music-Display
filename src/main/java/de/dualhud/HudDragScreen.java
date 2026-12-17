@@ -1,5 +1,6 @@
 package de.dualhud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -21,15 +22,14 @@ public final class HudDragScreen extends Screen {
     }
     @Override public void extractRenderState(GuiGraphicsExtractor ctx){
         int mouseX=ctx.mouseX(), mouseY=ctx.mouseY();
-        float partialTick=ctx.partialTicks();
         DualMusicHud.drawEditorHud(ctx,Minecraft.getInstance(),x,y);
         {
-            int cx=width/2, row=height-59;
+            int cx=width/2, row=buttonRow();
             editorButton(ctx,cx-100,row,42,20,"LEFT",mouseX,mouseY);
             editorButton(ctx,cx-52,row,42,20,"UP",mouseX,mouseY);
             editorButton(ctx,cx+6,row,42,20,"DOWN",mouseX,mouseY);
             editorButton(ctx,cx+58,row,42,20,"RIGHT",mouseX,mouseY);
-            editorButton(ctx,width/2-75,height-31,150,20,"SAVE POSITION",mouseX,mouseY);
+            editorButton(ctx,width/2-75,row+28,150,20,"SAVE POSITION",mouseX,mouseY);
         }
         if(!WalksyUiBridge.text(ctx,"Drag the HUD or use arrow keys  |  Shift = 10px",12,12,12f,0xFFFFFFFF,false))
             ctx.text(font,"Drag or use arrow keys (Shift = 10 px), then save",12,12,0xFFFFFFFF,false);
@@ -39,6 +39,11 @@ public final class HudDragScreen extends Screen {
         ctx.fill(x,y+h-1,x+w,y+h,0xA4FFFFFF);
         ctx.fill(x,y,x+1,y+h,0xA4FFFFFF);
         ctx.fill(x+w-1,y,x+w,y+h,0xA4FFFFFF);
+    }
+    private int buttonRow() {
+        int[] bounds=DualMusicHud.hudBounds(width,height);
+        boolean overlaps = x < width/2+100 && x+bounds[2] > width/2-100 && y+bounds[3] > height-64;
+        return overlaps && y >= 86 ? 30 : height-59;
     }
     private void editorButton(GuiGraphicsExtractor g,int x,int y,int w,int h,String text,int mx,int my){
         boolean hover=mx>=x&&mx<x+w&&my>=y&&my<y+h;
@@ -55,12 +60,12 @@ public final class HudDragScreen extends Screen {
             dragging=true;grabX=event.x()-x;grabY=event.y()-y;return true;
         }
         if(event.button()==1) {
-            int cx=width/2, row=height-59;
+            int cx=width/2, row=buttonRow();
             if(hit(event,cx-100,row,42,20)){nudge(-5,0);return true;}
             if(hit(event,cx-52,row,42,20)){nudge(0,-5);return true;}
             if(hit(event,cx+6,row,42,20)){nudge(0,5);return true;}
             if(hit(event,cx+58,row,42,20)){nudge(5,0);return true;}
-            if(hit(event,width/2-75,height-31,150,20)){onClose();return true;}
+            if(hit(event,width/2-75,row+28,150,20)){onClose();return true;}
         }
         return super.mouseClicked(event,doubleClick);
     }
@@ -81,15 +86,15 @@ public final class HudDragScreen extends Screen {
         return super.mouseReleased(event);
     }
     @Override public boolean keyPressed(KeyEvent event){
-        int step=(event.modifiers() & 0x0001)!=0 ? 10 : 1;
+        int step=(event.modifiers() & InputConstants.MOD_SHIFT)!=0 ? 10 : 1;
         int[] bounds=DualMusicHud.hudBounds(width,height);
         int maxX=Math.max(0,width-bounds[2]), maxY=Math.max(0,height-bounds[3]);
         boolean moved=true;
         switch(event.key()){
-            case 263 -> x=Math.max(0,x-step);
-            case 262 -> x=Math.min(maxX,x+step);
-            case 265 -> y=Math.max(0,y-step);
-            case 264 -> y=Math.min(maxY,y+step);
+            case InputConstants.KEY_LEFT -> x=Math.max(0,x-step);
+            case InputConstants.KEY_RIGHT -> x=Math.min(maxX,x+step);
+            case InputConstants.KEY_UP -> y=Math.max(0,y-step);
+            case InputConstants.KEY_DOWN -> y=Math.min(maxY,y+step);
             default -> moved=false;
         }
         if(moved){persist();return true;}

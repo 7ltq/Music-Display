@@ -25,21 +25,25 @@ Music Display brings your music into Minecraft with a compact Mini HUD, an expan
 
 **SoundCloud support is being explored and is not included in this release.**
 
-## Requirements
+## Installation for Minecraft 26.4
 
-- Minecraft **26.4**
-- **Fabric** (client side)
-- **Windows** for the included media bridge
-- **WalksyLib** (optional, requires a compatible 26.4 release) for the integrated settings and Liquid Glass experience
-- Without WalksyLib, Music Display uses its built-in settings screen and rendering fallback. Do not install the 26.3 WalksyLib build on 26.4.
+1. Use Minecraft Java **26.4** with Java 25 and Fabric Loader 0.20.1 or later on Windows x64.
+2. Install both [Fabric API 0.169.3+26.4](https://modrinth.com/mod/fabric-api/version/QTMtwM7B) and [WalksyLib 2.0.10+26.4](https://modrinth.com/mod/walksylib/version/YTq4eCYX). Mod Menu is optional.
+3. Put the built `Musicdisplay.jar` in the same `mods` folder. Remove the older Music Display JAR and keep your configuration. The release tagged `music` is for 26.3.
+4. Start Minecraft and play a track in a supported Windows player.
 
-## Installation
+Press **I** to expand the player and **O** for WalksyLib settings. If Friends and Music Display both use O, **Ctrl+O** opens Friends during gameplay. You can rebind either shortcut. Open chat to use the mini player's buttons and seek bar. In **Lyrics**, enable **3D In-World Lyrics** and choose **Around You** or **Sky**.
 
-1. Install a compatible Fabric setup for Minecraft 26.4.
-2. Install the dependencies listed for the version on Modrinth.
-3. Download the Music Display JAR from [Modrinth](https://modrinth.com/mods).
-4. Place the JAR in your Minecraft `mods` folder.
-5. Launch Minecraft and start music in a supported Windows player.
+## Building and testing
+
+Run `build.bat` on Windows with JDK 25 and the .NET 8 SDK. To build manually with Gradle 9.8.2, run these commands from the repository root.
+
+```powershell
+dotnet publish WindowsMediaBridge/WindowsMediaBridge.csproj -c Release -r win-x64 --self-contained true
+gradle clean build
+```
+
+The client JAR in `build/libs` includes the self-contained Windows bridge. The sources JAR is for developers. See [the port and test notes](PORT-26.4.md) for running the client tests.
 
 ## Notes
 
@@ -53,7 +57,7 @@ Created by **7ltq x Codex**.
 
 Project icon designed by my mom.
 
-Some in-world lyrics rendering ideas and components are adapted from **Lyrics in the Sky**; see the source distribution for applicable third-party attribution.
+Some in-world lyrics rendering ideas and components are adapted from **Lyrics in the Sky**. The bundled Poppins and Noto Sans fonts are distributed under the [SIL Open Font License](src/main/resources/assets/dualmusichud/font/ofl.txt).
 
 ## License
 

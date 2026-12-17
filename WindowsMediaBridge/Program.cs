@@ -4,15 +4,19 @@ using Windows.Media.Control;
 using Windows.Storage.Streams;
 
 
-var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DualMusicHUD");
+// An isolated single poll lets the client tests exercise Windows media sessions
+// without listening for commands or touching the running player's bridge.
+bool snapshot = args is ["--snapshot", _];
+var dir = snapshot ? Path.GetFullPath(args[1])
+    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DualMusicHUD");
 Directory.CreateDirectory(dir);
-var output = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(dir, "media.json");
+var output = !snapshot && args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(dir, "media.json");
 var commandFile = Path.Combine(dir, "command.txt");
 var commandQueue = Path.Combine(dir, "commands");
 var heartbeatFile = Path.Combine(dir, "bridge-queue-heartbeat.txt");
 Directory.CreateDirectory(commandQueue);
 
-using var instanceMutex = new System.Threading.Mutex(true, "Local\\MusicDisplay_Bridge_26_3", out bool isFirstBridge);
+using var instanceMutex = new System.Threading.Mutex(true, snapshot ? null : "Local\\MusicDisplay_Bridge_26_3", out bool isFirstBridge);
 if (!isFirstBridge) {
     Console.Error.WriteLine("Music Display: another media bridge is already running.");
     return;
@@ -57,7 +61,7 @@ catch (Exception e)
 
 var scFile = Path.Combine(dir, "soundcloud-local.json");
 var scCommandFile = Path.Combine(dir, "soundcloud-command.txt");
-_ = Task.Run(async () => {
+if (!snapshot) _ = Task.Run(async () => {
     using var listener = new System.Net.HttpListener();
     listener.Prefixes.Add("http://127.0.0.1:43871/");
     try { listener.Start(); Log("SOUNDCLOUD_LOCAL_LISTENER_READY port=43871", true); }
@@ -224,6 +228,10 @@ while (true)
         }
         
         
+        if (snapshot) {
+            if (selected != null) await File.WriteAllTextAsync(output, JsonSerializer.Serialize(selected));
+            return;
+        }
         var pending = Directory.GetFiles(commandQueue,"*.txt").OrderBy(x=>x,StringComparer.Ordinal).Take(40).ToList();
         if(File.Exists(commandFile))pending.Add(commandFile);
         foreach(var commandPath in pending) {
@@ -248,11 +256,43 @@ while (true)
                             bool ok=await selectedSession.TryChangePlaybackPositionAsync(TimeSpan.FromMilliseconds(Math.Clamp(seekMs,0,lengthMs)).Ticks);
                             Log("SEEK_REQUEST_MS="+seekMs+" succeeded="+ok,true);
                         } else Log("SEEK_UNAVAILABLE_NO_DURATION",true);
-                    } else switch(command) {
-                        case "toggle": await selectedSession.TryTogglePlayPauseAsync();break;
-                        case "next": await selectedSession.TrySkipNextAsync();break;
-                        case "previous": await selectedSession.TrySkipPreviousAsync();break;
-                        case "stop": await selectedSession.TryPauseAsync();break;
+                    } else {
+                        bool ok = false;
+                        switch (command) {
+                            case "toggle":
+                                ok = await selectedSession.TryTogglePlayPauseAsync();
+                                if (!ok) {
+                                    bool playing = selectedSession.GetPlaybackInfo().PlaybackStatus ==
+                                        GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+                                    ok = playing ? await selectedSession.TryPauseAsync() : await selectedSession.TryPlayAsync();
+                                }
+                                if (!ok) {
+                                    MediaKeyFallback.PlayPause();
+                                    ok = true;
+                                    Log("MEDIA_KEY_FALLBACK_TOGGLE", true);
+                                }
+                                break;
+                            case "next":
+                                ok = await selectedSession.TrySkipNextAsync();
+                                if (!ok) {
+                                    MediaKeyFallback.Next();
+                                    ok = true;
+                                    Log("MEDIA_KEY_FALLBACK_NEXT", true);
+                                }
+                                break;
+                            case "previous":
+                                ok = await selectedSession.TrySkipPreviousAsync();
+                                if (!ok) {
+                                    MediaKeyFallback.Previous();
+                                    ok = true;
+                                    Log("MEDIA_KEY_FALLBACK_PREVIOUS", true);
+                                }
+                                break;
+                            case "stop":
+                                ok = await selectedSession.TryPauseAsync();
+                                break;
+                        }
+                        Log("MEDIA_COMMAND=" + command + " succeeded=" + ok, true);
                     }
                 } else Log("MEDIA_COMMAND_NO_ACTIVE_SESSION="+command,true);
             }catch(Exception e){Log("COMMAND_ERROR "+e.Message,true);}
@@ -300,6 +340,7 @@ while (true)
         }
     }
     catch (Exception e) { Log("POLL_FAILED " + e, true); }
+    if (snapshot) return;
     await Task.Delay(100);
 }
 
@@ -315,4 +356,24 @@ static string SourceName(string source, string title)
     if ((s.Contains("chrome") || s.Contains("msedge")) &&
         title.Contains("SoundCloud", StringComparison.OrdinalIgnoreCase)) return "SoundCloud";
     return "Other";
+}
+
+// Some Windows players expose media metadata but reject transport requests.
+// Match the 26.3 release's system media-key fallback for those requests.
+internal static class MediaKeyFallback
+{
+    private const uint KeyUp = 2;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern void keybd_event(byte key, byte scan, uint flags, nuint extraInfo);
+
+    private static void Send(byte key)
+    {
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        keybd_event(key, 0, KeyUp, UIntPtr.Zero);
+    }
+
+    public static void Previous() => Send(0xB1);
+    public static void Next() => Send(0xB0);
+    public static void PlayPause() => Send(0xB3);
 }

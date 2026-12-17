@@ -1,78 +1,282 @@
 package de.dualhud;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Supplier;
+import main.walksy.lib.api.render.PreviewCanvas;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
-
 public final class CloudBackdrop {
-    private static final Identifier ID=Identifier.fromNamespaceAndPath("dualmusichud","album_clouds");
-    private static AlbumPalette cached;
-    private static boolean ready;
-    private static final Identifier CARD_ID=Identifier.fromNamespaceAndPath("dualmusichud","album_clouds_mini");
-    private static AlbumPalette cardPalette;
-    private static int cardWidth=-1,cardHeight=-1,cardRadius=-1,cardOpacity=-1;
-    private static boolean cardCompact,cardReady;
-    private static final Identifier WALK_ID=Identifier.fromNamespaceAndPath("dualmusichud","walksy_cloud_mini");
-    private static AlbumPalette walkPalette;
-    private static int walkWidth=-1,walkHeight=-1,walkOpacity=-1;
-    private static boolean walkReady;
+   private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
+      Thread t = new Thread(r, "music-display-cloud-init");
+      t.setDaemon(true);
+      return t;
+   });
+   private static final int MARGIN = 96;
+   private static final CloudBackdrop.Layer MINI_A = new CloudBackdrop.Layer("mini_cloud_a");
+   private static final CloudBackdrop.Layer MINI_B = new CloudBackdrop.Layer("mini_cloud_b");
+   private static final CloudBackdrop.Layer BIG_A = new CloudBackdrop.Layer("big_cloud_a");
+   private static final CloudBackdrop.Layer BIG_B = new CloudBackdrop.Layer("big_cloud_b");
+   private static final CloudBackdrop.Layer PREVIEW_A = new CloudBackdrop.Layer("preview_cloud_a");
+   private static final CloudBackdrop.Layer PREVIEW_B = new CloudBackdrop.Layer("preview_cloud_b");
+   private static final Identifier[] MOTION_IDS = new Identifier[]{
+      Identifier.fromNamespaceAndPath("dualmusichud", "motion_a"), Identifier.fromNamespaceAndPath("dualmusichud", "motion_b")
+   };
+   private static int motionFront = -1;
+   private static int motionPrevious = -1;
+   private static long motionSwapNs;
+   private static long motionSubmitNs;
+   private static CompletableFuture<byte[]> motionPending;
+   private static String motionPendingPalette = "";
+   private static String motionTargetKey = "";
+   private static AlbumPalette motionSource;
+   private static AlbumPalette motionTarget;
+   private static long motionPaletteNs;
 
-    public static void drawWalksyCard(GuiGraphicsExtractor ctx,Minecraft client,AlbumPalette palette,
-                                      int width,int height,int radius,int opacity){
-        if(!palette.equals(walkPalette)||width!=walkWidth||height!=walkHeight||opacity!=walkOpacity){
-            walkPalette=palette;walkWidth=width;walkHeight=height;walkOpacity=opacity;
-            walkReady=false;
-            try{
-                
-                byte[] png=CloudPaletteRaster.cardPng(palette,width,height,0,opacity,false);
-                RuntimeTexture.register(client, WALK_ID, png);
-                walkReady=true;
-            }catch(Exception ex){DiagnosticLog.record("WALKSY_CLOUD_ERROR "+ex.getMessage());}
-        }
-        if(walkReady && WalksyUiBridge.blitRoundedCard(ctx,WALK_ID,width,height,radius))return;
-        drawCard(ctx,client,palette,width,height,radius,opacity,false);
-    }
+   private CloudBackdrop() {
+   }
 
-    public static void drawCard(GuiGraphicsExtractor ctx,Minecraft client,AlbumPalette palette,int width,int height,int radius,int opacity,boolean compact){
-        if(!palette.equals(cardPalette)||width!=cardWidth||height!=cardHeight||radius!=cardRadius||opacity!=cardOpacity||compact!=cardCompact){
-            cardPalette=palette;cardWidth=width;cardHeight=height;cardRadius=radius;cardOpacity=opacity;cardCompact=compact;
-            cardReady=false;
-            try {
-                byte[] png=CloudPaletteRaster.cardPng(palette,width,height,radius,opacity,compact);
-                RuntimeTexture.register(client, CARD_ID, png);
-                cardReady=true;
-            } catch(Exception ex){
-                DiagnosticLog.record("MINI_CLOUD_ERROR "+ex.getClass().getSimpleName()+" "+ex.getMessage());
+   private static boolean animate() {
+      HudConfig config = DualMusicHud.config();
+      return config != null && config.animatedGradient && config.dynamicGradient;
+   }
+
+   private static float phase() {
+      return animate() ? (float)(System.nanoTime() * 1.0E-9) : 0.0F;
+   }
+
+   private static float xOffset(float t, int margin, int layer) {
+      return margin * 0.5F + margin * 0.49F * (float)Math.sin(t * (layer == 0 ? 0.72F : -0.88F) + layer * 1.8F);
+   }
+
+   private static float yOffset(float t, int margin, int layer) {
+      return margin * 0.5F + margin * 0.49F * (float)Math.cos(t * (layer == 0 ? 0.66F : 1.07F) + layer * 2.0F);
+   }
+
+   private static byte[] cardBytes(AlbumPalette palette, int width, int height, int opacity, double t) {
+      try {
+         return CloudPaletteRaster.cardPng(palette, width + 96, height + 96, 0, opacity, false, t);
+      } catch (Exception ex) {
+         DiagnosticLog.record("CLOUD_CARD " + ex);
+         return null;
+      }
+   }
+
+   private static void card(GuiGraphicsExtractor g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity, boolean walksy) {
+      if (width > 0 && height > 0) {
+         int tw = Math.max(8, Math.min(1024, width + 96));
+         int th = Math.max(8, Math.min(512, height + 96));
+         String key = palette.toString() + ":" + width + ":" + height + ":" + opacity;
+         CloudBackdrop.Layer a = walksy ? MINI_A : BIG_A;
+         CloudBackdrop.Layer b = walksy ? MINI_B : BIG_B;
+         a.ensure(mc, key, () -> cardBytes(palette, width, height, opacity, 0.0));
+         b.ensure(mc, key, () -> cardBytes(palette, width, height, opacity, 7.0));
+         boolean ra = a.ready(key);
+         boolean rb = b.ready(key);
+         if (!ra && !rb) {
+            g.fillGradient(0, 0, width, height, palette.primary(), palette.secondary());
+         } else {
+            float t = phase();
+            float u1 = xOffset(t, 96, 0);
+            float v1 = yOffset(t, 96, 0);
+            float u2 = xOffset(t, 96, 1);
+            float v2 = yOffset(t, 96, 1);
+            if (ra && !WalksyUiBridge.blitRoundedScrollingCard(g, a.id, u1, v1, width, height, tw, th, radius, -1)) {
+               blitCard(g, a.id, width, height, tw, th, u1, v1, -1);
             }
-        }
-        if(cardReady)ctx.blit(GuiPipeline.TEXTURED,CARD_ID,0,0,0,0,width,height,width,height,width,height);
-        else ctx.fillGradient(0,0,width,height,palette.primary(),palette.secondary());
-    }
 
-    private CloudBackdrop() {}
-
-    public static void draw(GuiGraphicsExtractor ctx, Minecraft client, AlbumPalette palette, int w, int h) {
-        if(!palette.equals(cached)) {
-            cached=palette;
-            ready=false;
-            try {
-                byte[] png=CloudPaletteRaster.png(palette);
-                RuntimeTexture.register(client, ID, png);
-                ready=true;
-            } catch(Exception ex) {
-                DiagnosticLog.record("CLOUD_BACKDROP_ERROR: "+ex.getClass().getSimpleName()+": "+ex.getMessage());
+            if (rb && animate()) {
+               int layerOpacity = Math.round((0.32F + 0.2F * (0.5F + 0.5F * (float)Math.sin(t * 0.45F))) * 255.0F);
+               int tint = layerOpacity << 24 | 16777215;
+               if (!WalksyUiBridge.blitRoundedScrollingCard(g, b.id, u2, v2, width, height, tw, th, radius, tint)) {
+                  blitCard(g, b.id, width, height, tw, th, u2, v2, tint);
+               }
+            } else if (!ra && rb && !WalksyUiBridge.blitRoundedScrollingCard(g, b.id, u2, v2, width, height, tw, th, radius, -1)) {
+               blitCard(g, b.id, width, height, tw, th, u2, v2, -1);
             }
-        }
-        if(ready) {
-            ctx.blit(GuiPipeline.TEXTURED,ID,0,0,0,0,w,h,
-                CloudPaletteRaster.WIDTH,CloudPaletteRaster.HEIGHT,
-                CloudPaletteRaster.WIDTH,CloudPaletteRaster.HEIGHT);
-        } else {
-            ctx.fillGradient(0,0,w,h,palette.primary(),palette.secondary());
-        }
-        
-        ctx.fillGradient(0,0,w,h,0x09000000,0x28000000);
-    }
+         }
+      }
+   }
+
+   private static void blitCard(GuiGraphicsExtractor g, Identifier id, int w, int h, int tw, int th, float u, float v, int tint) {
+      g.blit(GuiPipeline.TEXTURED, id, 0, 0, Math.round(u), Math.round(v), w, h, w, h, tw, th, tint);
+   }
+
+   public static boolean drawPreview(PreviewCanvas canvas, Minecraft mc, AlbumPalette palette, float x, float y, float width, float height, float radius) {
+      int w = Math.max(8, Math.min(1024, Math.round(width)));
+      int h = Math.max(8, Math.min(512, Math.round(height)));
+      int r = Math.max(0, Math.min(Math.round(radius), Math.min(w, h) / 2));
+      String key = palette.toString() + ":" + w + ":" + h + ":" + r;
+      PREVIEW_A.ensure(mc, key, () -> previewBytes(palette, w, h, r, 0.0));
+      PREVIEW_B.ensure(mc, key, () -> previewBytes(palette, w, h, r, 5.7));
+      boolean a = PREVIEW_A.ready(key);
+      boolean b = PREVIEW_B.ready(key);
+      if (!a && !b) {
+         return false;
+      }
+
+      if (a) {
+         canvas.blit(PREVIEW_A.id, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F, -1);
+      }
+
+      if (b) {
+         float t = phase();
+         int opacity = a ? Math.round((0.32F + 0.42F * (0.5F + 0.5F * (float)Math.sin(t * 0.75F))) * 255.0F) : 255;
+         canvas.blit(PREVIEW_B.id, x, y, width, height, 0.0F, 0.0F, 1.0F, 1.0F, opacity << 24 | 16777215);
+      }
+
+      return true;
+   }
+
+   private static byte[] previewBytes(AlbumPalette p, int w, int h, int radius, double time) {
+      try {
+         return CloudPaletteRaster.cardPng(p, w, h, radius, 255, false, time);
+      } catch (Exception ex) {
+         DiagnosticLog.record("PREVIEW_CLOUD " + ex);
+         return null;
+      }
+   }
+
+   public static void drawWalksyCard(GuiGraphicsExtractor g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity) {
+      card(g, mc, palette, width, height, radius, opacity, true);
+   }
+
+   public static void drawCard(GuiGraphicsExtractor g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity, boolean compact) {
+      card(g, mc, palette, width, height, radius, opacity, false);
+   }
+
+   public static void draw(GuiGraphicsExtractor graphics, Minecraft minecraft, AlbumPalette palette, int width, int height) {
+      long now = System.nanoTime();
+      String paletteKey = palette.toString();
+      if (!paletteKey.equals(motionTargetKey)) {
+         motionSource = interpolatedPalette(now);
+         motionTarget = palette;
+         motionTargetKey = paletteKey;
+         motionPaletteNs = now;
+         motionSubmitNs = 0L;
+      }
+
+      if (motionPending != null && motionPending.isDone()) {
+         try {
+            byte[] bytes = motionPending.join();
+            if (bytes != null && motionPendingPalette.equals(motionTargetKey)) {
+               int slot = motionFront < 0 ? 0 : 1 - motionFront;
+               RuntimeTexture.register(minecraft, MOTION_IDS[slot], bytes);
+               motionPrevious = motionFront;
+               motionFront = slot;
+               motionSwapNs = now;
+            }
+         } catch (Exception exception) {
+            DiagnosticLog.record("MOTION_FRAME " + exception);
+         }
+
+         motionPending = null;
+      }
+
+      boolean flowing = animate();
+      long frameInterval = flowing ? 85000000L : Long.MAX_VALUE;
+      if (motionPending == null && (motionFront < 0 || now - motionSubmitNs >= frameInterval || motionSubmitNs == 0L)) {
+         AlbumPalette framePalette = interpolatedPalette(now);
+         double seconds = flowing ? now / 1.0E9 : 0.0;
+         motionPendingPalette = motionTargetKey;
+         motionSubmitNs = now;
+         motionPending = CompletableFuture.supplyAsync(() -> backgroundBytes(framePalette, seconds), WORKER);
+      }
+
+      if (motionFront < 0) {
+         graphics.fillGradient(0, 0, width, height, palette.primary(), palette.secondary());
+      } else {
+         graphics.enableScissor(0, 0, width, height);
+
+         try {
+            if (motionPrevious >= 0) {
+               blitMotion(graphics, MOTION_IDS[motionPrevious], width, height, -1);
+               float blend = Math.min(1.0F, Math.max(0.0F, (float)(now - motionSwapNs) / 9.0E7F));
+               blend = blend * blend * (3.0F - 2.0F * blend);
+               blitMotion(graphics, MOTION_IDS[motionFront], width, height, Math.round(blend * 255.0F) << 24 | 16777215);
+            } else {
+               blitMotion(graphics, MOTION_IDS[motionFront], width, height, -1);
+            }
+         } finally {
+            graphics.disableScissor();
+         }
+
+         graphics.fillGradient(0, 0, width, height, 134217728, 754974720);
+      }
+   }
+
+   private static AlbumPalette interpolatedPalette(long now) {
+      if (motionTarget == null) {
+         return AlbumPalette.DEMO;
+      }
+
+      if (motionSource == null) {
+         return motionTarget;
+      }
+
+      float t = Math.min(1.0F, Math.max(0.0F, (float)(now - motionPaletteNs) / 5.0E8F));
+      t = t * t * (3.0F - 2.0F * t);
+      return new AlbumPalette(
+         AlbumPalette.mix(motionSource.primary(), motionTarget.primary(), t),
+         AlbumPalette.mix(motionSource.secondary(), motionTarget.secondary(), t),
+         AlbumPalette.mix(motionSource.accent(), motionTarget.accent(), t),
+         AlbumPalette.mix(motionSource.tertiary(), motionTarget.tertiary(), t),
+         AlbumPalette.mix(motionSource.quaternary(), motionTarget.quaternary(), t)
+      );
+   }
+
+   private static byte[] backgroundBytes(AlbumPalette palette, double time) {
+      try {
+         return CloudPaletteRaster.png(palette, time);
+      } catch (Exception exception) {
+         DiagnosticLog.record("MOTION_BACKGROUND " + exception);
+         return null;
+      }
+   }
+
+   private static void blitMotion(GuiGraphicsExtractor graphics, Identifier id, int width, int height, int color) {
+      graphics.blit(GuiPipeline.TEXTURED, id, 0, 0, 0.0F, 0.0F, width, height, 768, 432, 768, 432, color);
+   }
+
+   private static final class Layer {
+      final Identifier id;
+      String key = "";
+      String pendingKey = "";
+      boolean available;
+      CompletableFuture<byte[]> pending;
+
+      Layer(String name) {
+         this.id = Identifier.fromNamespaceAndPath("dualmusichud", name);
+      }
+
+      void ensure(Minecraft mc, String newKey, Supplier<byte[]> generator) {
+         if (this.pending != null && this.pending.isDone()) {
+            try {
+               byte[] png = this.pending.join();
+               if (png != null && this.pendingKey.equals(newKey)) {
+                  RuntimeTexture.register(mc, this.id, png);
+                  this.key = this.pendingKey;
+                  this.available = true;
+               }
+            } catch (Exception ex) {
+               DiagnosticLog.record("CLOUD_INIT " + ex);
+            }
+
+            this.pending = null;
+         }
+
+         if (this.pending == null && !newKey.equals(this.key)) {
+            this.pendingKey = newKey;
+            this.pending = CompletableFuture.supplyAsync(generator, CloudBackdrop.WORKER);
+         }
+      }
+
+      boolean ready(String currentKey) {
+         return this.available && this.key.equals(currentKey);
+      }
+   }
 }

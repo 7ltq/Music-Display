@@ -6,6 +6,7 @@
   "description": "Music Display: customizable in-game music HUD and synchronized lyrics. 7ltq x codex.",
   "environment": "client",
   "license": "GPL-3.0-only",
+  "mixins": ["musicdisplay.mixins.json"],
   "entrypoints": {
     "client": [
       "de.dualhud.DualMusicHud"
@@ -18,14 +19,14 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.19.5",
-    "minecraft": "~26.4",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.4",
     "java": ">=25",
-    "fabric-api": "*"
+    "fabric-api": "*",
+    "walksylib": ">=2.0.10"
   },
   "suggests": {
-    "modmenu": "*",
-    "walksylib": "*"
+    "modmenu": "*"
   },
   "authors": [
     "7ltq x codex"

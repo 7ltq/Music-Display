@@ -1,284 +1,673 @@
 package de.dualhud;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.InputConstants.Type;
+import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.BeforeInit;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.AllowMouseClick;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.AllowMouseDrag;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.AllowMouseRelease;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping.Category;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
-
 public final class DualMusicHud implements ClientModInitializer {
-    private static HudConfig config;
-    private static KeyMapping settingsKey, controlsKey;
-    public static HudConfig config(){return config;}
+   private static final long MINI_LYRIC_FADE_MS = 340L;
+   private static final Identifier ICON_NOTE = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/note.png");
+   private static final Identifier ICON_PREVIOUS = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/previous.png");
+   private static final Identifier ICON_PLAY = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/play.png");
+   private static final Identifier ICON_PAUSE = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/pause.png");
+   private static final Identifier ICON_NEXT = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/next.png");
+   private static HudConfig config;
+   private static String miniTrackKey = "";
+   private static String miniActiveKey = "";
+   private static String miniLastFirst = "";
+   private static String miniLastSecond = "";
+   private static String miniFadeFirst = "";
+   private static String miniFadeSecond = "";
+   private static long miniFadeStartedNs = 0L;
+   private static boolean miniSeekDragging;
+   private static float miniSeekFraction;
+   private static KeyMapping settingsKey;
+   private static KeyMapping controlsKey;
 
-    @Override public void onInitializeClient(){
-        config=new HudConfig(FabricLoader.getInstance().getConfigDir().resolve("dual-music-hud.properties"));
-        DiagnosticLog.record("MOD_STARTED gameDir=" + FabricLoader.getInstance().getGameDir() + " configDir=" + FabricLoader.getInstance().getConfigDir());
-        BridgeSupervisor.start();
-        KeyMapping.Category cat=KeyMapping.Category.register(Identifier.fromNamespaceAndPath("dualmusichud","music_hud"));
-        settingsKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.settings",InputConstants.Type.KEYBOARD,InputConstants.KEY_O,cat));
-        controlsKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.controls",InputConstants.Type.KEYBOARD,InputConstants.KEY_I,cat));
-        ClientTickEvents.END_CLIENT_TICK.register(mc->{
-            while(settingsKey.consumeClick())mc.gui.setScreen(WalksyNativeSettings.create(mc.gui.screen()));
-            while(controlsKey.consumeClick()){
-                if(mc.gui.screen() instanceof MediaControlScreen)mc.gui.setScreen(null);
-                else mc.gui.setScreen(new MediaControlScreen(mc.gui.screen()));
+   public static HudConfig config() {
+      return config;
+   }
+
+   public static boolean matchesShortcut(InputConstants.Key key) {
+      return (settingsKey != null && settingsKey.matches(key)) || (controlsKey != null && controlsKey.matches(key));
+   }
+
+   @Override
+   public void onInitializeClient() {
+      config = new HudConfig(FabricLoader.getInstance().getConfigDir().resolve("dual-music-hud.properties"));
+      DiagnosticLog.record("MOD_STARTED gameDir=" + FabricLoader.getInstance().getGameDir() + " configDir=" + FabricLoader.getInstance().getConfigDir());
+      BridgeSupervisor.start();
+      Category cat = Category.register(Identifier.fromNamespaceAndPath("dualmusichud", "music_hud"));
+      settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.settings", Type.KEYBOARD, InputConstants.KEY_O, cat));
+      controlsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.controls", Type.KEYBOARD, InputConstants.KEY_I, cat));
+      ScreenEvents.BEFORE_INIT
+         .register(
+            (BeforeInit)(mc, screen, sw, sh) -> {
+               if (screen instanceof ChatScreen) {
+                  ScreenMouseEvents.allowMouseClick(screen)
+                     .register((AllowMouseClick)(target, event) -> !handleChatMouseClick(event.x(), event.y(), event.button(), target.width, target.height));
+                  ScreenMouseEvents.allowMouseDrag(screen)
+                     .register((AllowMouseDrag)(target, event, dx, dy) -> !handleChatMouseDrag(event.x(), event.y(), target.width, target.height));
+                  ScreenMouseEvents.allowMouseRelease(screen)
+                     .register((AllowMouseRelease)(target, event) -> !handleChatMouseRelease(event.x(), event.y(), target.width, target.height));
+               }
             }
-        });
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dualmusichud","music"),DualMusicHud::render);
-    }
+         );
+      ClientTickEvents.END_CLIENT_TICK.register((EndTick)mc -> {
+         if (!(mc.gui.screen() instanceof ChatScreen)) {
+            miniSeekDragging = false;
+         }
 
-    private static void render(GuiGraphicsExtractor ctx){
-        if(config==null||!config.visible)return;
-        var openScreen=Minecraft.getInstance().gui.screen();
-        if(openScreen instanceof HudSettingsScreen || (openScreen!=null && openScreen.getClass().getName().equals("main.walksy.lib.core.gui.WalksyLibPanelScreen")) || openScreen instanceof HudDragScreen || openScreen instanceof MediaControlScreen
-            || openScreen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)return;
-        if(!config.showWhenIdle && MediaBridge.get(config)==null)return;
-        int h=145;
-        int sw=ctx.guiWidth(),sh=ctx.guiHeight();
-        float fit=Math.min(config.scale, Math.min((sw-16f)/config.width,(sh-16f)/h));
-        int w=Math.round(config.width*fit), boxH=Math.round(h*fit);
-        int x="FREE".equals(config.anchor)?config.x:(config.anchor.endsWith("RIGHT")?sw-w-config.x:config.x);
-        int y="FREE".equals(config.anchor)?config.y:(config.anchor.startsWith("BOTTOM")?sh-boxH-config.y:config.y);
-        x=Math.max(8, Math.min(x, Math.max(8,sw-w-8)));
-        y=Math.max(8, Math.min(y, Math.max(8,sh-boxH-8)));
-        renderCard(ctx,Minecraft.getInstance(),x,y,false);
-        
-    }
+         while (settingsKey.consumeClick()) {
+            mc.gui.setScreen(WalksyNativeSettings.create(mc.gui.screen()));
+         }
 
-    static void drawPreview(GuiGraphicsExtractor ctx,Minecraft mc,int x,int y){renderCard(ctx,mc,x,y,true);}
-    static int hudHeight(){return 145;}
-    static float fitScale(int guiWidth,int guiHeight){return Math.max(.1f,Math.min(config.scale,Math.min((guiWidth-16f)/config.width,(guiHeight-16f)/hudHeight())));}
-    static int[] hudBounds(int guiWidth,int guiHeight){
-        int w=Math.round(config.width*fitScale(guiWidth,guiHeight));
-        int h=Math.round(hudHeight()*fitScale(guiWidth,guiHeight));
-        int x="FREE".equals(config.anchor)?config.x:(config.anchor.endsWith("RIGHT")?guiWidth-w-config.x:config.x);
-        int y="FREE".equals(config.anchor)?config.y:(config.anchor.startsWith("BOTTOM")?guiHeight-h-config.y:config.y);
-        return new int[]{Math.max(0,Math.min(x,Math.max(0,guiWidth-w))),Math.max(0,Math.min(y,Math.max(0,guiHeight-h))),w,h};
-    }
-    static void drawEditorHud(GuiGraphicsExtractor ctx,Minecraft mc,int x,int y){renderCard(ctx,mc,x,y,true);}
-
-    
-    private static void renderCard(GuiGraphicsExtractor ctx,Minecraft mc,int x,int y,boolean preview){
-        if(config==null)return;
-        MediaBridge.Track track=MediaBridge.get(config);
-        if(!preview)LyricsService.update(track);
-        boolean live=track!=null;
-        boolean hasLyric=config.lyricsEnabled&&!"HIDDEN".equals(config.lyricsLayout);
-        int h=hasLyric?145:106,w=config.width;
-        String provider=live?track.provider():"Waiting for music";
-        String title=live?track.title():"No track playing";
-        String artist=live?track.artist():"Start Spotify, Apple Music or SoundCloud";
-        long duration=live?track.durationMs():0;
-        long position=live?track.positionMs():0;
-        double fraction=duration>0?Math.min(1,Math.max(0,position/(double)duration)):0;
-
-        AlbumPalette providerPalette=live?switch(provider){
-            case "Spotify"->AlbumPalette.SPOTIFY;
-            case "Apple Music"->AlbumPalette.APPLE;
-            case "SoundCloud"->new AlbumPalette(0xFF713A23,0xFFB66430,0xFFFF8A36);
-            default->AlbumPalette.DEMO;
-        }:AlbumPalette.DEMO;
-        AlbumPalette palette=(live && config.autoAccent)?ArtworkTexture.palette(mc,providerPalette):providerPalette;
-
-        
-        float fit=Math.max(.1f, Math.min(config.scale, Math.min((ctx.guiWidth()-16f)/w,(ctx.guiHeight()-16f)/h)));
-        boolean newGlass=true;
-
-        ctx.pose().pushMatrix();
-        ctx.pose().translate(x,y);
-        ctx.pose().scale(fit,fit);
-        
-        
-        CloudBackdrop.drawWalksyCard(ctx,mc,palette,w,h,Math.min(28,Math.max(10,config.cornerRadius+6)),
-                Math.round(config.miniOpacity*2.55f));
-
-
-        if(config.showAlbumArt) {
-            int artSize=82;
-            if (!newGlass || !WalksyUiBridge.rounded(ctx,12,12,artSize,artSize,10,palette.primary(),palette.secondary()))
-                ctx.fillGradient(12,12,12+artSize,12+artSize,palette.primary(),palette.secondary());
-            if(live && ArtworkTexture.available(mc)) ArtworkTexture.draw(ctx,mc,12,12,artSize);
-            else drawIdleNote(ctx,48,45,0xFFFFFFFF);
-        }
-
-        int tx=config.showAlbumArt?107:16, right=w-14, max=Math.max(65,right-tx);
-        hudText(ctx,mc,trim(mc,title,max),tx,17,0xFFFFFFFF,true);
-        if(config.showArtist)hudText(ctx,mc,trim(mc,artist,max),tx,33,0xFFE3DBE9,false);
-        hudText(ctx,mc,provider+(live?(track.playing()?" · Playing":" · Paused"):""),tx,51,0xFFBBABC7,false);
-        if(config.showProgress) {
-            ctx.fill(tx,73,right,77,0x69414456);
-            int progressEnd=tx+(int)Math.round((right-tx)*fraction);
-            if(progressEnd>tx)ctx.fill(tx,73,progressEnd,77,palette.accent());
-            hudText(ctx,mc,clock(position),tx,85,0xFFC9BBD2,false);
-            String end=clock(duration);
-            hudText(ctx,mc,end,right-textWidth(mc,end),85,0xFFC9BBD2,false);
-        }
-
-
-        if(hasLyric){
-            ctx.fill(14,104,w-14,105,AlbumPalette.alpha(palette.accent(),70));
-            long lyricTime=Math.max(0,position+config.lyricOffsetMs);
-            LyricsService.TimedLine active=live?LyricsService.timedLine(lyricTime,duration):null;
-            String line=active!=null?active.text():"";
-            if(!live)line="";
-            
-            
-            boolean singingNow=live && active!=null && LyricsService.vocalActive(active,lyricTime);
-            var upcoming=live?LyricsService.upcoming(lyricTime,duration,2):java.util.List.<LyricsService.TimedLine>of();
-            long nextStart=Long.MAX_VALUE;
-            for(var entry:upcoming){ if(entry.startMs()>lyricTime){ nextStart=entry.startMs(); break; } }
-            boolean likelyInstrumental=live && (upcoming.isEmpty() || nextStart==Long.MAX_VALUE || nextStart-lyricTime>2200);
-            boolean instrumental=live && !singingNow && likelyInstrumental;
-            if(!singingNow)line="";
-            String[] wrapped=wrap(mc,line,w-28);
-            if(singingNow) {
-                float remaining=Math.max(0f,Math.min(1f,(LyricsService.vocalEndMs(active)-lyricTime)/480f));
-                float lyricScale=.87f+.13f*remaining;
-                ctx.pose().pushMatrix();
-                ctx.pose().translate(14f,108f);
-                ctx.pose().scale(lyricScale,lyricScale);
-                ctx.pose().translate(-14f,-108f);
-                float progress=LyricsService.highlightFraction(active,lyricTime);
-                float frontier=active.wordTimes().isEmpty()?wordPacedFrontier(wrapped[0]+wrapped[1],progress):LyricsService.frontierForWords(active,lyricTime,wrapped[0]+wrapped[1]);
-                if(config.karaokeWave) drawWave(ctx,mc,wrapped[0],14,108,frontier,palette.accent());
-                else hudText(ctx,mc,wrapped[0],14,108,0xFFEFE8F4,true);
-                if(!wrapped[1].isBlank()) {
-                    if(config.karaokeWave)drawWave(ctx,mc,wrapped[1],14,modernText()?123:119,frontier-wrapped[0].length(),palette.accent());
-                    else hudText(ctx,mc,wrapped[1],14,modernText()?123:119,0xFFEFE8F4,true);
-                }
-                ctx.pose().popMatrix();
-            } else if(instrumental) {
-                
-                double seconds=System.nanoTime()/1_000_000_000.0;
-                float pulse=(float)(0.96+0.04*Math.sin(seconds*3.3));
-                ctx.pose().pushMatrix();
-                ctx.pose().translate(18f,109f);
-                ctx.pose().scale(pulse,pulse);
-                drawIdleNote(ctx,0,0,AlbumPalette.mix(0xFFFFFFFF,palette.accent(),0.18f));
-                ctx.pose().popMatrix();
-            } else if(!line.isBlank()) {
-                hudText(ctx,mc,wrapped[0],14,108,0xFFE8E1F0,true);
-                if(!wrapped[1].isBlank())hudText(ctx,mc,wrapped[1],14,modernText()?123:119,0xFFE8E1F0,true);
-            }
-        }
-        ctx.pose().popMatrix();
-    }
-
-    
-    static void drawIdleNote(GuiGraphicsExtractor g,float x,float y,int color){
-        int ix=Math.round(x), iy=Math.round(y);
-        
-        g.fill(ix,iy+7,ix+5,iy+10,color);
-        g.fill(ix+1,iy+6,ix+4,iy+11,color);
-        
-        g.fill(ix+4,iy+1,ix+6,iy+8,color);
-        
-        g.fill(ix+4,iy+1,ix+9,iy+3,color);
-        g.fill(ix+7,iy+2,ix+9,iy+5,color);
-        
-        g.fill(ix+1,iy+8,ix+2,iy+9,0x00000000);
-    }
-
-    private static boolean modernText() {
-        return config != null && WalksyGlassBridge.available();
-    }
-    private static int textWidth(Minecraft mc,String s) {
-        if(modernText()){
-            float w=WalksyUiBridge.width(s,12f,false);
-            if(w>=0)return Math.round(w);
-        }
-        return mc.font.width(s);
-    }
-    private static void hudText(GuiGraphicsExtractor ctx,Minecraft mc,String text,int x,int y,int color,boolean bold) {
-        if(modernText() && WalksyUiBridge.text(ctx,text,x,y-1,12f,color,bold))return;
-        ctx.text(mc.font,text,x,y,color,false);
-    }
-
-    private static void drawWave(GuiGraphicsExtractor ctx,Minecraft mc,String text,int x,int y,float frontier,int accent){
-        if(text.isBlank())return;
-        int advance=0;
-        for(int i=0;i<text.length();i++){
-            String glyph=text.substring(i,i+1);
-            float passed=frontier-i;
-            float highlight=smoothstep(0.05f,0.95f,passed);
-            
-            float dist=(i+0.5f)-frontier;
-            float bump=(float)Math.exp(-dist*dist/3.2f)*Math.min(1f,Math.max(0f,frontier));
-            float scale=1.0f+0.023f*highlight+0.014f*bump;
-            float raise=0.12f*highlight+0.40f*bump;
-            int color=AlbumPalette.mix(0xFFAAA0B7,AlbumPalette.mix(0xFFFFFFFF,accent,0.20f),highlight);
-            
-            int charWidth=textWidth(mc,glyph);
-            ctx.pose().pushMatrix();
-            ctx.pose().translate(x+advance+(charWidth*(1f-scale)*0.5f),y-raise);
-            ctx.pose().scale(scale,scale);
-            hudText(ctx,mc,glyph,0,0,color,false);
-            ctx.pose().popMatrix();
-            advance+=charWidth;
-        }
-    }
-
-    private static float wordPacedFrontier(String text,float progress){
-        if(text.isEmpty())return 0f;
-        float[] weight=new float[text.length()];float total=0f;
-        int n=text.length();int i=0;
-        while(i<n){
-            int start=i;
-            boolean space=Character.isWhitespace(text.charAt(i));
-            while(i<n && Character.isWhitespace(text.charAt(i))==space)i++;
-            int len=i-start;
-            float perChar=space?0.30f:(float)(0.7+0.8/Math.sqrt(Math.max(1,len)));
-            for(int j=start;j<i;j++){weight[j]=perChar;total+=perChar;}
-        }
-        float target=Math.max(0f,Math.min(1f,progress))*total;
-        for(int j=0;j<n;j++){
-            if(target<=weight[j])return j+target/Math.max(.001f,weight[j]);
-            target-=weight[j];
-        }
-        return n;
-    }
-
-    private static float smoothstep(float a,float b,float v){
-        float t=Math.max(0f,Math.min(1f,(v-a)/(b-a)));
-        return t*t*(3f-2f*t);
-    }
-    private static String trim(Minecraft mc,String text,int maxWidth){
-        if(textWidth(mc,text)<=maxWidth)return text;
-        while(text.length()>1&&textWidth(mc,text+"…")>maxWidth)text=text.substring(0,text.length()-1);
-        return text+"…";
-    }
-
-    
-    private static String[] wrap(Minecraft mc,String input,int maxWidth){
-        String text=input == null ? "" : input.strip().replaceAll("\\s+", " ");
-        if(text.isEmpty())return new String[]{"",""};
-        if(textWidth(mc,text)<=maxWidth)return new String[]{text,""};
-        String[] words=text.split(" ");
-        StringBuilder first=new StringBuilder();
-        StringBuilder second=new StringBuilder();
-        for(String word:words){
-            if(first.isEmpty()){
-                first.append(word);
-            } else if(second.isEmpty() && textWidth(mc,first+" "+word)<=maxWidth){
-                first.append(" ").append(word);
-            } else if(second.isEmpty()) {
-                second.append(word);
-            } else if(textWidth(mc,second+" "+word)<=maxWidth) {
-                second.append(" ").append(word);
+         while (controlsKey.consumeClick()) {
+            if (mc.gui.screen() instanceof MediaControlScreen) {
+               mc.gui.setScreen(null);
             } else {
-                second.append(" ").append(word);
-                break;
+               mc.gui.setScreen(new MediaControlScreen(mc.gui.screen()));
             }
-        }
-        return new String[]{trim(mc,first.toString(),maxWidth),trim(mc,second.toString(),maxWidth)};
-    }
+         }
+      });
+      HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dualmusichud", "music"), DualMusicHud::render);
+   }
 
-    private static String clock(long ms){long seconds=Math.max(0,ms/1000);return (seconds/60)+":"+String.format("%02d",seconds%60);}
+   private static void render(GuiGraphicsExtractor ctx) {
+      if (config != null && config.visible) {
+         Screen openScreen = Minecraft.getInstance().gui.screen();
+         if (!(openScreen instanceof HudSettingsScreen)
+            && (openScreen == null || !openScreen.getClass().getName().equals("main.walksy.lib.core.gui.WalksyLibPanelScreen"))
+            && !(openScreen instanceof HudDragScreen)
+            && !(openScreen instanceof MediaControlScreen)
+            && !(openScreen instanceof AbstractContainerScreen)) {
+            if (config.showWhenIdle || MediaBridge.get(config) != null) {
+               int[] bounds = hudBounds(ctx.guiWidth(), ctx.guiHeight());
+               renderCard(ctx, Minecraft.getInstance(), bounds[0], bounds[1], false);
+            }
+         }
+      }
+   }
+
+   static void drawPreview(GuiGraphicsExtractor ctx, Minecraft mc, int x, int y) {
+      renderCard(ctx, mc, x, y, true);
+   }
+
+   static int hudHeight() {
+      return hasLyrics() ? 154 : 106;
+   }
+
+   static float fitScale(int guiWidth, int guiHeight) {
+      return Math.max(0.1F, Math.min(config.scale, Math.min((guiWidth - 16.0F) / config.width, (guiHeight - 16.0F) / hudHeight())));
+   }
+
+   static int[] hudBounds(int guiWidth, int guiHeight) {
+      int w = Math.round(config.width * fitScale(guiWidth, guiHeight));
+      int h = Math.round(hudHeight() * fitScale(guiWidth, guiHeight));
+      int x = "FREE".equals(config.anchor) ? config.x : (config.anchor.endsWith("RIGHT") ? guiWidth - w - config.x : config.x);
+      int y = "FREE".equals(config.anchor) ? config.y : (config.anchor.startsWith("BOTTOM") ? guiHeight - h - config.y : config.y);
+      return new int[]{Math.max(0, Math.min(x, Math.max(0, guiWidth - w))), Math.max(0, Math.min(y, Math.max(0, guiHeight - h))), w, h};
+   }
+
+   static void drawEditorHud(GuiGraphicsExtractor ctx, Minecraft mc, int x, int y) {
+      renderCard(ctx, mc, x, y, true);
+   }
+
+   public static boolean handleChatMouseClick(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
+      if (button != 0 && button != 1) {
+         return false;
+      } else if (config == null || !config.visible || !hasMiniControls()) {
+         return false;
+      } else if (!config.showWhenIdle && MediaBridge.get(config) == null) {
+         return false;
+      } else {
+         DualMusicHud.Layout layout = layoutForScreen(screenWidth, screenHeight);
+         if (layout == null) {
+            return false;
+         } else {
+            double lx = (mouseX - layout.screenX) / layout.fit;
+            double ly = (mouseY - layout.screenY) / layout.fit;
+            MediaBridge.Track current = MediaBridge.get(config);
+            if (inside(lx, ly, layout.barX, layout.barY - 8, layout.barWidth, 17) && current != null && current.durationMs() > 0L) {
+               miniSeekDragging = true;
+               miniSeekFraction = seekPosition(lx, layout.barX, layout.barWidth);
+               return true;
+            } else if (inside(lx, ly, layout.prevX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight)) {
+               DiagnosticLog.record("MINI_CONTROL_PREV");
+               MediaBridge.previous();
+               return true;
+            } else if (inside(lx, ly, layout.playX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight)) {
+               DiagnosticLog.record("MINI_CONTROL_PLAY");
+               MediaBridge.togglePlayPause();
+               return true;
+            } else if (inside(lx, ly, layout.nextX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight)) {
+               DiagnosticLog.record("MINI_CONTROL_NEXT");
+               MediaBridge.next();
+               return true;
+            } else {
+               return false;
+            }
+         }
+      }
+   }
+
+   public static boolean handleChatMouseDrag(double mouseX, double mouseY, int screenWidth, int screenHeight) {
+      if (miniSeekDragging && config != null) {
+         DualMusicHud.Layout layout = layoutForScreen(screenWidth, screenHeight);
+         if (layout == null) {
+            return false;
+         }
+
+         double lx = (mouseX - layout.screenX) / layout.fit;
+         miniSeekFraction = seekPosition(lx, layout.barX, layout.barWidth);
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   public static boolean handleChatMouseRelease(double mouseX, double mouseY, int screenWidth, int screenHeight) {
+      if (!miniSeekDragging) {
+         return false;
+      }
+
+      DualMusicHud.Layout layout = layoutForScreen(screenWidth, screenHeight);
+      if (layout != null) {
+         double lx = (mouseX - layout.screenX) / layout.fit;
+         miniSeekFraction = seekPosition(lx, layout.barX, layout.barWidth);
+      }
+
+      miniSeekDragging = false;
+      MediaBridge.Track current = MediaBridge.get(config);
+      if (current != null && current.durationMs() > 0L) {
+         DiagnosticLog.record("MINI_CONTROL_SEEK");
+         MediaBridge.seek((long)(miniSeekFraction * (float)current.durationMs()));
+      }
+
+      return true;
+   }
+
+   private static DualMusicHud.Layout layoutForScreen(int screenWidth, int screenHeight) {
+      if (config == null) {
+         return null;
+      }
+
+      int[] bounds = hudBounds(screenWidth, screenHeight);
+      DualMusicHud.Layout layout = new DualMusicHud.Layout();
+      layout.fit = fitScale(screenWidth, screenHeight);
+      layout.screenX = bounds[0];
+      layout.screenY = bounds[1];
+      layout.cardWidth = config.width;
+      layout.cardHeight = hudHeight();
+      layout.artX = 12;
+      layout.artY = 12;
+      layout.artSize = config.showAlbumArt ? 82 : 0;
+      layout.textX = config.showAlbumArt ? 107 : 16;
+      layout.right = config.width - 14;
+      layout.barX = layout.textX;
+      layout.barY = 70;
+      layout.barWidth = Math.max(52, layout.right - layout.barX);
+      layout.barHeight = 6;
+      layout.buttonWidth = layout.barWidth < 140 ? 18 : 24;
+      layout.buttonHeight = 16;
+      layout.buttonGap = layout.barWidth < 140 ? 4 : 8;
+      int rowWidth = layout.buttonWidth * 3 + layout.buttonGap * 2;
+      layout.buttonsY = 80;
+      layout.prevX = layout.barX + Math.max(0, (layout.barWidth - rowWidth) / 2);
+      layout.playX = layout.prevX + layout.buttonWidth + layout.buttonGap;
+      layout.nextX = layout.playX + layout.buttonWidth + layout.buttonGap;
+      layout.lyricsY = 119;
+      return layout;
+   }
+
+   private static void renderCard(GuiGraphicsExtractor ctx, Minecraft mc, int x, int y, boolean preview) {
+      if (config != null) {
+         MediaBridge.Track track = MediaBridge.get(config);
+         if (!preview) {
+            LyricsService.update(track);
+         }
+
+         boolean live = track != null;
+         boolean hasLyric = hasLyrics();
+         int h = hudHeight();
+         int w = config.width;
+         String provider = live ? track.provider() : "Waiting for music";
+         String title = live ? track.title() : "No track playing";
+         String artist = live ? track.artist() : "Start Spotify, Apple Music or SoundCloud";
+         long duration = live ? track.durationMs() : 0L;
+         long position = live ? track.positionMs() : 0L;
+         double fraction = duration > 0L ? Math.min(1.0, Math.max(0.0, (double)position / duration)) : 0.0;
+         if (miniSeekDragging) {
+            fraction = miniSeekFraction;
+         }
+
+         AlbumPalette providerPalette = AlbumPalette.forProvider(provider);
+         AlbumPalette palette = live ? ArtworkTexture.palette(mc, providerPalette) : providerPalette;
+         DualMusicHud.Layout layout = layoutForScreen(ctx.guiWidth(), ctx.guiHeight());
+         float fit = layout != null
+            ? layout.fit
+            : Math.max(0.1F, Math.min(config.scale, Math.min((ctx.guiWidth() - 16.0F) / w, (ctx.guiHeight() - 16.0F) / h)));
+         ctx.pose().pushMatrix();
+         ctx.pose().translate(x, y);
+         ctx.pose().scale(fit, fit);
+         CloudBackdrop.drawWalksyCard(ctx, mc, palette, w, h, Math.min(28, Math.max(10, config.cornerRadius + 6)), Math.round(config.miniOpacity * 2.55F));
+         if (config.showAlbumArt) {
+            int artSize = 82;
+            if (!WalksyUiBridge.rounded(ctx, 12.0F, 12.0F, artSize, artSize, 10.0F, palette.primary(), palette.secondary())) {
+               ctx.fillGradient(12, 12, 12 + artSize, 12 + artSize, palette.primary(), palette.secondary());
+            }
+
+            if (live && ArtworkTexture.available(mc)) {
+               ArtworkTexture.draw(ctx, mc, 12, 12, artSize);
+            } else {
+               drawIdleNote(ctx, 48.0F, 45.0F, -1);
+            }
+         }
+
+         int tx = config.showAlbumArt ? 107 : 16;
+         int right = w - 14;
+         int max = Math.max(65, right - tx);
+         hudText(ctx, mc, trim(mc, title, max), tx, 17, -1, true);
+         if (config.showArtist) {
+            hudText(ctx, mc, trim(mc, artist, max), tx, 33, -1844247, false);
+         }
+
+         hudText(ctx, mc, provider + (live ? (track.playing() ? " · Playing" : " · Paused") : ""), tx, 51, -4478009, false);
+         if (config.showProgress) {
+            int barX = tx;
+            int barY = 70;
+            int barWidth = right - tx;
+            drawRounded(ctx, barX, barY, barWidth, 6.0F, 3.0F, 1765885014);
+            int progressEnd = barX + (int)Math.round(barWidth * fraction);
+            if (progressEnd > barX) {
+               drawRounded(ctx, barX, barY, Math.max(3, progressEnd - barX), 6.0F, 3.0F, palette.accent());
+            }
+
+            drawRounded(ctx, barX + barWidth * (float)fraction - 4.0F, barY - 2, 8.0F, 10.0F, 5.0F, -854273);
+            hudText(ctx, mc, clock(miniSeekDragging ? (long)(duration * fraction) : position), barX, 82, -3556398, false);
+            String end = clock(duration);
+            hudText(ctx, mc, end, right - textWidth(mc, end), 82, -3556398, false);
+            if (hasMiniControls() && layout != null) {
+               drawMiniControl(ctx, layout.prevX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight, ICON_PREVIOUS, -789510, 2020045698);
+               drawMiniControl(
+                  ctx,
+                  layout.playX,
+                  layout.buttonsY,
+                  layout.buttonWidth,
+                  layout.buttonHeight,
+                  live && track.playing() ? ICON_PAUSE : ICON_PLAY,
+                  -789510,
+                  2020045698
+               );
+               drawMiniControl(ctx, layout.nextX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight, ICON_NEXT, -789510, 2020045698);
+            }
+         }
+
+         if (hasLyric) {
+            long lyricTime = Math.max(0L, position + config.lyricOffsetMs);
+            if (live && LyricsService.hasPlainLyrics()) {
+               List<String> plain = LyricsService.plainLines();
+               hudText(ctx, mc, "Lyrics available · Unsynced", 14, 117, -2563086, false);
+               if (!plain.isEmpty()) {
+                  hudText(ctx, mc, trim(mc, plain.get(0), w - 28), 14, 131, -1, true);
+               }
+            } else {
+               LyricsService.TimedLine active = live ? LyricsService.timedLine(lyricTime, duration) : null;
+               String line = active != null ? active.text() : "";
+               if (!live) {
+                  line = "";
+               }
+
+               boolean singingNow = live && active != null && LyricsService.vocalActive(active, lyricTime);
+               List<LyricsService.TimedLine> upcoming = live ? LyricsService.upcoming(lyricTime, duration, 2) : List.of();
+               long nextStart = Long.MAX_VALUE;
+
+               for (LyricsService.TimedLine entry : upcoming) {
+                  if (entry.startMs() > lyricTime) {
+                     nextStart = entry.startMs();
+                     break;
+                  }
+               }
+
+               boolean likelyInstrumental = live && (upcoming.isEmpty() || nextStart == Long.MAX_VALUE || nextStart - lyricTime > 2200L);
+               boolean instrumental = live && !singingNow && likelyInstrumental;
+               if (!singingNow) {
+                  line = "";
+               }
+
+               String[] wrapped = wrap(mc, line, w - 28);
+               if (!preview) {
+                  String trackKey = live ? track.title() + track.artist() : "";
+                  String activeKey = singingNow ? trackKey + active.startMs() : "";
+                  if (!trackKey.equals(miniTrackKey)) {
+                     miniTrackKey = trackKey;
+                     miniActiveKey = "";
+                     miniLastSecond = "";
+                     miniLastFirst = "";
+                     miniFadeSecond = "";
+                     miniFadeFirst = "";
+                  }
+
+                  if (!activeKey.equals(miniActiveKey)) {
+                     if (!miniActiveKey.isEmpty() && !miniLastFirst.isBlank()) {
+                        miniFadeFirst = miniLastFirst;
+                        miniFadeSecond = miniLastSecond;
+                        miniFadeStartedNs = System.nanoTime();
+                     }
+
+                     miniActiveKey = activeKey;
+                  }
+
+                  if (singingNow) {
+                     miniLastFirst = wrapped[0];
+                     miniLastSecond = wrapped[1];
+                  }
+               }
+
+               if (singingNow) {
+                  ctx.pose().pushMatrix();
+                  float progress = LyricsService.highlightFraction(active, lyricTime);
+                  float frontier = active.wordTimes().isEmpty()
+                     ? wordPacedFrontier(wrapped[0] + wrapped[1], progress)
+                     : LyricsService.frontierForWords(active, lyricTime, wrapped[0] + wrapped[1]);
+                  if (config.karaokeWave) {
+                     drawWave(ctx, mc, wrapped[0], 14, 119, frontier, palette.accent());
+                  } else {
+                     hudText(ctx, mc, wrapped[0], 14, 119, -1054476, true);
+                  }
+
+                  if (!wrapped[1].isBlank()) {
+                     if (config.karaokeWave) {
+                        drawWave(ctx, mc, wrapped[1], 14, 134, frontier - wrapped[0].length(), palette.accent());
+                     } else {
+                        hudText(ctx, mc, wrapped[1], 14, 134, -1054476, true);
+                     }
+                  }
+
+                  ctx.pose().popMatrix();
+               } else if (instrumental) {
+                  double seconds = System.nanoTime() / 1.0E9;
+                  float pulse = (float)(0.96 + 0.04 * Math.sin(seconds * 3.3));
+                  ctx.pose().pushMatrix();
+                  ctx.pose().translate(18.0F, 120.0F);
+                  ctx.pose().scale(pulse, pulse);
+                  drawIdleNote(ctx, 0.0F, 0.0F, AlbumPalette.mix(-1, palette.accent(), 0.18F));
+                  ctx.pose().popMatrix();
+               } else if (!line.isBlank()) {
+                  hudText(ctx, mc, wrapped[0], 14, 119, -1515024, true);
+                  if (!wrapped[1].isBlank()) {
+                     hudText(ctx, mc, wrapped[1], 14, 134, -1515024, true);
+                  }
+               }
+
+               if (!preview && !miniFadeFirst.isBlank()) {
+                  float fadeProgress = Math.max(0.0F, 1.0F - (float)(System.nanoTime() - miniFadeStartedNs) / 3.4E8F);
+                  fadeProgress *= fadeProgress;
+                  if (fadeProgress <= 0.0F) {
+                     miniFadeSecond = "";
+                     miniFadeFirst = "";
+                  } else {
+                     int alpha = Math.max(0, Math.min(255, Math.round(205.0F * fadeProgress)));
+                     float zoom = 1.0F + (1.0F - fadeProgress) * 0.035F;
+                     ctx.pose().pushMatrix();
+                     ctx.pose().translate(14.0F, 107.0F - (1.0F - fadeProgress) * 3.0F);
+                     ctx.pose().scale(zoom, zoom);
+                     hudText(ctx, mc, miniFadeFirst, 0, 12, alpha << 24 | 16777215, false);
+                     if (!miniFadeSecond.isBlank()) {
+                        hudText(ctx, mc, miniFadeSecond, 0, 27, alpha << 24 | 16777215, false);
+                     }
+
+                     ctx.pose().popMatrix();
+                  }
+               }
+            }
+         }
+
+         ctx.pose().popMatrix();
+      }
+   }
+
+   static void drawIdleNote(GuiGraphicsExtractor g, float x, float y, int color) {
+      g.blit(GuiPipeline.TEXTURED, ICON_NOTE, Math.round(x), Math.round(y), 0.0F, 0.0F, 12, 12, 64, 64, 64, 64, color);
+   }
+
+   private static boolean modernText() {
+      return config != null && WalksyGlassBridge.available();
+   }
+
+   private static boolean hasLyrics() {
+      return config != null && config.lyricsEnabled && !"HIDDEN".equals(config.lyricsLayout);
+   }
+
+   private static boolean hasMiniControls() {
+      return config != null && config.showProgress;
+   }
+
+   private static boolean useMinecraftFont(String s) {
+      return LyricsFont.needsMinecraft(s);
+   }
+
+   private static int textWidth(Minecraft mc, String s) {
+      if (modernText() && !useMinecraftFont(s)) {
+         float w = WalksyUiBridge.width(s, 12.0F, false);
+         if (w >= 0.0F) {
+            return Math.round(w);
+         }
+      }
+
+      return useMinecraftFont(s) ? LyricsFont.width(mc.font, s) : mc.font.width(s);
+   }
+
+   private static void hudText(GuiGraphicsExtractor ctx, Minecraft mc, String text, int x, int y, int color, boolean bold) {
+      if (useMinecraftFont(text)) {
+         LyricsFont.draw(ctx, mc.font, text, x, y, color);
+      } else if (!modernText() || !WalksyUiBridge.text(ctx, text, x, y - 1, 12.0F, color, bold)) {
+         ctx.text(mc.font, text, x, y, color, false);
+      }
+   }
+
+   private static void drawMiniControl(GuiGraphicsExtractor ctx, int x, int y, int w, int h, Identifier icon, int iconColor, int fillColor) {
+      drawRounded(ctx, x, y, w, h, h / 2.0F, fillColor);
+      int iconSize = Math.min(12, w - 4);
+      ctx.blit(GuiPipeline.TEXTURED, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, 64, 64, 64, 64, iconColor);
+   }
+
+   private static void drawRounded(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, int color) {
+      if (!WalksyUiBridge.rounded(ctx, x, y, w, h, radius, color, color)) {
+         ctx.fill((int)x, (int)y, (int)(x + w), (int)(y + h), color);
+      }
+   }
+
+   private static void drawWave(GuiGraphicsExtractor ctx, Minecraft mc, String text, int x, int y, float frontier, int accent) {
+      if (!text.isBlank()) {
+         if (LyricsFont.needsMinecraft(text)) {
+            float advance = 0.0F;
+            int index = 0;
+            int offset = 0;
+
+            while (offset < text.length()) {
+               int cp = text.codePointAt(offset);
+               String glyph = new String(Character.toChars(cp));
+               float highlight = smoothstep(0.05F, 0.95F, frontier - index);
+               float dist = index + 0.5F - frontier;
+               float bump = (float)Math.exp(-dist * dist / 3.2F) * Math.min(1.0F, Math.max(0.0F, frontier));
+               int color = AlbumPalette.mix(-5594953, AlbumPalette.mix(-1, accent, 0.2F), highlight);
+               LyricsFont.draw(ctx, mc.font, glyph, x + advance, y - 0.4F * bump, color);
+               advance += LyricsFont.width(mc.font, glyph);
+               offset += Character.charCount(cp);
+               index += Character.charCount(cp);
+            }
+         } else {
+            int advance = 0;
+
+            for (int i = 0; i < text.length(); i++) {
+               String glyph = text.substring(i, i + 1);
+               float passed = frontier - i;
+               float highlight = smoothstep(0.05F, 0.95F, passed);
+               float dist = i + 0.5F - frontier;
+               float bump = (float)Math.exp(-dist * dist / 3.2F) * Math.min(1.0F, Math.max(0.0F, frontier));
+               float scale = 1.0F + 0.023F * highlight + 0.014F * bump;
+               float raise = 0.12F * highlight + 0.4F * bump;
+               int color = AlbumPalette.mix(-5594953, AlbumPalette.mix(-1, accent, 0.2F), highlight);
+               int charWidth = textWidth(mc, glyph);
+               ctx.pose().pushMatrix();
+               ctx.pose().translate(x + advance + charWidth * (1.0F - scale) * 0.5F, y - raise);
+               ctx.pose().scale(scale, scale);
+               hudText(ctx, mc, glyph, 0, 0, color, false);
+               ctx.pose().popMatrix();
+               advance += charWidth;
+            }
+         }
+      }
+   }
+
+   private static float wordPacedFrontier(String text, float progress) {
+      if (text.isEmpty()) {
+         return 0.0F;
+      }
+
+      float[] weight = new float[text.length()];
+      float total = 0.0F;
+      int n = text.length();
+      int i = 0;
+
+      while (i < n) {
+         int start = i;
+         boolean space = Character.isWhitespace(text.charAt(i));
+
+         while (i < n && Character.isWhitespace(text.charAt(i)) == space) {
+            i++;
+         }
+
+         int len = i - start;
+         float perChar = space ? 0.3F : (float)(0.7 + 0.8 / Math.sqrt(Math.max(1, len)));
+
+         for (int j = start; j < i; j++) {
+            weight[j] = perChar;
+            total += perChar;
+         }
+      }
+
+      float target = Math.max(0.0F, Math.min(1.0F, progress)) * total;
+
+      for (int j = 0; j < n; j++) {
+         if (target <= weight[j]) {
+            return j + target / Math.max(0.001F, weight[j]);
+         }
+
+         target -= weight[j];
+      }
+
+      return n;
+   }
+
+   private static float smoothstep(float a, float b, float v) {
+      float t = Math.max(0.0F, Math.min(1.0F, (v - a) / (b - a)));
+      return t * t * (3.0F - 2.0F * t);
+   }
+
+   private static String trim(Minecraft mc, String text, int maxWidth) {
+      if (textWidth(mc, text) <= maxWidth) {
+         return text;
+      }
+
+      while (text.length() > 1 && textWidth(mc, text + "…") > maxWidth) {
+         text = text.substring(0, text.length() - 1);
+      }
+
+      return text + "…";
+   }
+
+   private static String[] wrap(Minecraft mc, String input, int maxWidth) {
+      String text = input == null ? "" : input.strip().replaceAll(" +", " ");
+      if (text.isEmpty()) {
+         return new String[]{"", ""};
+      }
+
+      if (textWidth(mc, text) <= maxWidth) {
+         return new String[]{text, ""};
+      }
+
+      String[] words = text.split(" ");
+      StringBuilder first = new StringBuilder();
+      StringBuilder second = new StringBuilder();
+
+      for (String word : words) {
+         if (first.isEmpty()) {
+            first.append(word);
+         } else if (second.isEmpty() && textWidth(mc, first + " " + word) <= maxWidth) {
+            first.append(" ").append(word);
+         } else if (second.isEmpty()) {
+            second.append(word);
+         } else {
+            if (textWidth(mc, second + " " + word) > maxWidth) {
+               second.append(" ").append(word);
+               break;
+            }
+
+            second.append(" ").append(word);
+         }
+      }
+
+      return new String[]{trim(mc, first.toString(), maxWidth), trim(mc, second.toString(), maxWidth)};
+   }
+
+   private static String clock(long ms) {
+      long seconds = Math.max(0L, ms / 1000L);
+      return seconds / 60L + ":" + String.format("%02d", seconds % 60L);
+   }
+
+   private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+      return mx >= x && mx <= x + w && my >= y && my <= y + h;
+   }
+
+   private static float seekPosition(double mouseX, int start, int span) {
+      return Math.max(0.0F, Math.min(1.0F, (float)((mouseX - start) / Math.max(1, span))));
+   }
+
+   private static final class Layout {
+      float fit;
+      int screenX;
+      int screenY;
+      int cardWidth;
+      int cardHeight;
+      int artX;
+      int artY;
+      int artSize;
+      int textX;
+      int right;
+      int barX;
+      int barY;
+      int barWidth;
+      int barHeight;
+      int buttonWidth;
+      int buttonHeight;
+      int buttonGap;
+      int buttonsY;
+      int prevX;
+      int playX;
+      int nextX;
+      int lyricsY;
+   }
 }
