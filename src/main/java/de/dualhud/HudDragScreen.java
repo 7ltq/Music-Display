@@ -20,8 +20,8 @@ public final class HudDragScreen extends Screen {
         int[] bounds=DualMusicHud.hudBounds(width,height);
         x=bounds[0];y=bounds[1];
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor ctx){
-        int mouseX=ctx.mouseX(), mouseY=ctx.mouseY();
+    @Override public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta){
+        
         DualMusicHud.drawEditorHud(ctx,Minecraft.getInstance(),x,y);
         {
             int cx=width/2, row=buttonRow();
@@ -102,5 +102,5 @@ public final class HudDragScreen extends Screen {
     }
     private void nudge(int dx,int dy){int[] sz=DualMusicHud.hudBounds(width,height);x=Math.max(0,Math.min(Math.max(0,width-sz[2]),x+dx));y=Math.max(0,Math.min(Math.max(0,height-sz[3]),y+dy));persist();}
     private void persist(){HudConfig c=DualMusicHud.config();c.anchor="FREE";c.x=x;c.y=y;c.save();}
-    @Override public void onClose(){persist();minecraft.gui.setScreen(parent);}
+    @Override public void onClose(){persist();minecraft.setScreen(parent);}
 }

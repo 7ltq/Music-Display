@@ -22,7 +22,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 public final class DualMusicHud implements ClientModInitializer {
@@ -52,7 +52,7 @@ public final class DualMusicHud implements ClientModInitializer {
    static String settingsKeyName() { return settingsKey.getTranslatedKeyMessage().getString(); }
    static String controlsKeyName() { return controlsKey.getTranslatedKeyMessage().getString(); }
 
-   public static boolean matchesShortcut(InputConstants.Key key) {
+   public static boolean matchesShortcut(net.minecraft.client.input.KeyEvent key) {
       return (settingsKey != null && settingsKey.matches(key)) || (controlsKey != null && controlsKey.matches(key));
    }
 
@@ -62,8 +62,8 @@ public final class DualMusicHud implements ClientModInitializer {
       DiagnosticLog.record("MOD_STARTED gameDir=" + FabricLoader.getInstance().getGameDir() + " configDir=" + FabricLoader.getInstance().getConfigDir());
       BridgeSupervisor.start();
       Category cat = Category.register(Identifier.fromNamespaceAndPath("dualmusichud", "music_hud"));
-      settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.settings", Type.KEYBOARD, InputConstants.KEY_O, cat));
-      controlsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.controls", Type.KEYBOARD, InputConstants.KEY_I, cat));
+      settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.settings", Type.KEYSYM, InputConstants.KEY_O, cat));
+      controlsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.controls", Type.KEYSYM, InputConstants.KEY_I, cat));
       ScreenEvents.BEFORE_INIT
          .register(
             (BeforeInit)(mc, screen, sw, sh) -> {
@@ -79,28 +79,28 @@ public final class DualMusicHud implements ClientModInitializer {
          );
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)mc -> {
          FirstRunGuide.tick(mc);
-         if (!(mc.gui.screen() instanceof ChatScreen)) {
+         if (!(mc.screen instanceof ChatScreen)) {
             miniSeekDragging = false;
          }
 
          while (settingsKey.consumeClick()) {
-            mc.gui.setScreen(WalksyNativeSettings.create(mc.gui.screen()));
+            mc.setScreen(WalksyNativeSettings.create(mc.screen));
          }
 
          while (controlsKey.consumeClick()) {
-            if (mc.gui.screen() instanceof MediaControlScreen) {
-               mc.gui.setScreen(null);
+            if (mc.screen instanceof MediaControlScreen) {
+               mc.setScreen(null);
             } else {
-               mc.gui.setScreen(new MediaControlScreen(mc.gui.screen()));
+               mc.setScreen(new MediaControlScreen(mc.screen));
             }
          }
       });
-      HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dualmusichud", "music"), DualMusicHud::render);
+      HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dualmusichud", "music"), (graphics, delta) -> render(graphics));
    }
 
    private static void render(GuiGraphicsExtractor ctx) {
       if (config != null && config.visible) {
-         Screen openScreen = Minecraft.getInstance().gui.screen();
+         Screen openScreen = Minecraft.getInstance().screen;
          if (!(openScreen instanceof HudSettingsScreen)
             && (openScreen == null || !openScreen.getClass().getName().equals("main.walksy.lib.core.gui.WalksyLibPanelScreen"))
             && !(openScreen instanceof HudDragScreen)
@@ -380,19 +380,15 @@ public final class DualMusicHud implements ClientModInitializer {
 
                if (singingNow) {
                   ctx.pose().pushMatrix();
-                  float progress = LyricsService.highlightFraction(active, lyricTime);
-                  float frontier = active.wordTimes().isEmpty()
-                     ? wordPacedFrontier(wrapped[0] + wrapped[1], progress)
-                     : LyricsService.frontierForWords(active, lyricTime, wrapped[0] + wrapped[1]);
                   if (config.karaokeWave) {
-                     drawWave(ctx, mc, wrapped[0], 14, 119, frontier, palette.accent());
+                     WordKaraoke.draw(ctx, active, wrapped[0], 0, lyricTime, 14,119,12.5f,palette.accent(),true);
                   } else {
                      hudText(ctx, mc, wrapped[0], 14, 119, -1054476, true);
                   }
 
                   if (!wrapped[1].isBlank()) {
                      if (config.karaokeWave) {
-                        drawWave(ctx, mc, wrapped[1], 14, 134, frontier - wrapped[0].length(), palette.accent());
+                        WordKaraoke.draw(ctx, active, wrapped[1], Math.max(wrapped[0].length(), active.text().indexOf(wrapped[1].replace("\u2026", ""),wrapped[0].length())), lyricTime,14,134,12.5f,palette.accent(),true);
                      } else {
                         hudText(ctx, mc, wrapped[1], 14, 134, -1054476, true);
                      }
@@ -436,7 +432,7 @@ public final class DualMusicHud implements ClientModInitializer {
    }
 
    static void drawIdleNote(GuiGraphicsExtractor g, float x, float y, int color) {
-      g.blit(GuiPipeline.TEXTURED, ICON_NOTE, Math.round(x), Math.round(y), 0.0F, 0.0F, 12, 12, 64, 64, 64, 64, color);
+      g.blit(RenderPipelines.GUI_TEXTURED, ICON_NOTE, Math.round(x), Math.round(y), 0.0F, 0.0F, 12, 12, 64, 64, 64, 64, color);
    }
 
    private static boolean modernText() {
@@ -477,7 +473,7 @@ public final class DualMusicHud implements ClientModInitializer {
    private static void drawMiniControl(GuiGraphicsExtractor ctx, int x, int y, int w, int h, Identifier icon, int iconColor, int fillColor) {
       drawRounded(ctx, x, y, w, h, h / 2.0F, fillColor);
       int iconSize = Math.min(12, w - 4);
-      ctx.blit(GuiPipeline.TEXTURED, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, 64, 64, 64, 64, iconColor);
+      ctx.blit(RenderPipelines.GUI_TEXTURED, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, 64, 64, 64, 64, iconColor);
    }
 
    private static void drawRounded(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, int color) {

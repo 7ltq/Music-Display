@@ -11,8 +11,8 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    compileOnly "com.terraformersmc:modmenu:22.0.0-rc.1"
-    implementation "maven.modrinth:walksylib:YTq4eCYX" // 2.0.10+26.4
+    compileOnly "com.terraformersmc:modmenu:18.0.0"
+    implementation "maven.modrinth:walksylib:cFsG3iGA" // 2.0.10+26.4
     implementation 'net.java.dev.jna:jna:5.17.0'
     include 'net.java.dev.jna:jna:5.17.0'
     implementation 'net.java.dev.jna:jna-platform:5.17.0'
@@ -54,11 +54,12 @@ if (project.hasProperty("qa")) {
         dependencies { gametestImplementation files(project.property("qaJar")) }
     }
     if (project.hasProperty("qaMenu")) {
-        dependencies { gametestRuntimeOnly "com.terraformersmc:modmenu:22.0.0-rc.1" }
+        dependencies { gametestRuntimeOnly "com.terraformersmc:modmenu:18.0.0" }
     }
     loom.runs.clientGameTest {
         environmentVariable 'APPDATA', file('build/run/clientGameTest/isolated-media').absolutePath
         property 'dualmusichud.snapshot', 'true'
+        property 'dualmusichud.wordLive', (project.findProperty('qaWordLive') ?: 'false')
         property 'dualmusichud.live', (project.findProperty('qaLive') ?: 'false')
         property 'dualmusichud.qaNoticeHold', (project.findProperty('qaNoticeHold') ?: 'false')
 
@@ -86,7 +87,11 @@ if (project.hasProperty('qaVisual')) {
         runDir('build/run/guide-visual')
         environmentVariable 'APPDATA', file('build/run/guide-visual/isolated-media').absolutePath
         property 'dualmusichud.snapshot', 'true'
+        property 'dualmusichud.wordLive', (project.findProperty('qaWordLive') ?: 'false')
         property 'dualmusichud.live', 'false'
         programArgs '--graphicsBackend', 'opengl'
     }
 }
+
+
+

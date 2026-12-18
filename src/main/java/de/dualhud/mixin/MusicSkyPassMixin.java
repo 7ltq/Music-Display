@@ -26,7 +26,7 @@ public abstract class MusicSkyPassMixin {
    @Shadow @Final private LevelRenderState levelRenderState;
 
    @WrapOperation(
-      method = "render",
+      method = "renderLevel",
       at = @At(
          value = "INVOKE",
          target = "Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;execute(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Inspector;)V"

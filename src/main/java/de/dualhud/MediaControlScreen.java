@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -63,8 +63,8 @@ public final class MediaControlScreen extends Screen {
    }
 
    @Override
-   public void extractRenderState(GuiGraphicsExtractor ctx) {
-      int mouseX = ctx.mouseX(), mouseY = ctx.mouseY();
+   public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+      
       Minecraft mc = Minecraft.getInstance();
       MediaBridge.Track track = MediaBridge.get(DualMusicHud.config());
       if (track != null) {
@@ -173,14 +173,11 @@ public final class MediaControlScreen extends Screen {
                yy = lyricY + instrumentalRow++ * lyricStep;
             }
             if (i == 0 && lyricTime >= entry.startMs()) {
-               float frontier = entry.wordTimes().isEmpty()
-                  ? shown.length()
-                     * (float)Math.max(
-                        0.0, Math.min(1.0, (double)(lyricTime - entry.startMs()) / Math.max(1L, LyricsService.vocalEndMs(entry) - entry.startMs()))
-                     )
-                  : LyricsService.frontierForWords(entry, lyricTime, shown);
                if (DualMusicHud.config().karaokeWave) {
-                  this.drawKaraokeLine(ctx, shown, lyricX, yy, pal.accent(), scale, frontier);
+                  ctx.pose().pushMatrix();
+                  try {ctx.pose().translate(lyricX,yy).scale(scale,scale);
+                     WordKaraoke.draw(ctx,entry,shown,0,lyricTime,0,0,12.5f,pal.accent(),true);
+                  } finally {ctx.pose().popMatrix();}
                } else {
                   this.info(ctx, shown, lyricX, yy, -330241, true);
                }
@@ -274,7 +271,7 @@ public final class MediaControlScreen extends Screen {
    }
 
    private void blitIcon(GuiGraphicsExtractor g, Identifier id, int x, int y, int size, int color) {
-      g.blit(GuiPipeline.TEXTURED, id, x, y, 0.0F, 0.0F, size, size, 64, 64, 64, 64, color);
+      g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0.0F, 0.0F, size, size, 64, 64, 64, 64, color);
    }
 
    private void round(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int color) {
@@ -461,6 +458,6 @@ public final class MediaControlScreen extends Screen {
 
    @Override
    public void onClose() {
-      this.minecraft.gui.setScreen(this.parent);
+      this.minecraft.setScreen(this.parent);
    }
 }

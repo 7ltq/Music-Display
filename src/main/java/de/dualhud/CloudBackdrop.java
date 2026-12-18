@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 import main.walksy.lib.api.render.PreviewCanvas;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 public final class CloudBackdrop {
@@ -103,7 +103,7 @@ public final class CloudBackdrop {
    }
 
    private static void blitCard(GuiGraphicsExtractor g, Identifier id, int w, int h, int tw, int th, float u, float v, int tint) {
-      g.blit(GuiPipeline.TEXTURED, id, 0, 0, Math.round(u), Math.round(v), w, h, w, h, tw, th, tint);
+      g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, Math.round(u), Math.round(v), w, h, w, h, tw, th, tint);
    }
 
    public static boolean drawPreview(PreviewCanvas canvas, Minecraft mc, AlbumPalette palette, float x, float y, float width, float height, float radius) {
@@ -239,7 +239,7 @@ public final class CloudBackdrop {
    }
 
    private static void blitMotion(GuiGraphicsExtractor graphics, Identifier id, int width, int height, int color) {
-      graphics.blit(GuiPipeline.TEXTURED, id, 0, 0, 0.0F, 0.0F, width, height, 768, 432, 768, 432, color);
+      graphics.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0.0F, 0.0F, width, height, 768, 432, 768, 432, color);
    }
 
    private static final class Layer {

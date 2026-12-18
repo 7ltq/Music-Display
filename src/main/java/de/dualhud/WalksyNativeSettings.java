@@ -46,15 +46,15 @@ public final class WalksyNativeSettings {
         return false;
     }
 
-    public static void open(Screen parent){Minecraft.getInstance().gui.setScreen(create(parent));}
+    public static void open(Screen parent){Minecraft.getInstance().setScreen(create(parent));}
 
     public static void openAppearance() {
         Minecraft mc=Minecraft.getInstance();
         if (FabricLoader.getInstance().isModLoaded("walksylib")) try {
             Class<?> panel=Class.forName("main.walksy.lib.core.gui.WalksyLibPanelScreen");
-            Object page=panel.getConstructor(Screen.class,String.class).newInstance(mc.gui.screen(),"WalksyLib Appearance");
+            Object page=panel.getConstructor(Screen.class,String.class).newInstance(mc.screen,"WalksyLib Appearance");
             page=panel.getMethod("preselectLibraryPage",String.class).invoke(page,"Appearance");
-            mc.gui.setScreen((Screen)page);
+            mc.setScreen((Screen)page);
             return;
         } catch (ReflectiveOperationException | LinkageError problem) {
             System.err.println("[Music Display] Could not open WalksyLib Appearance: " + problem);

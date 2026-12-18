@@ -70,8 +70,8 @@ public final class HudSettingsScreen extends Screen {
     private void changed(Runnable action){action.run();cfg().save();}
     private void switchTab(String name){if(!tab.equals(name)){tab=name;expanded="";anim.put("openTab",new Spring(0f));}}
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g){
-        int mx=g.mouseX(), my=g.mouseY();
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta){
+        int mx=mouseX, my=mouseY;
         long ns=System.nanoTime();dt=Math.max(.001f,Math.min(.040f,(ns-frameNs)/1_000_000_000f));frameNs=ns;
         clickAreas.clear();sliderAreas.clear();
         pw=Math.min(710,Math.max(285,width-22));ph=Math.min(465,Math.max(255,height-22));
@@ -128,7 +128,7 @@ public final class HudSettingsScreen extends Screen {
             }
             case "Edit HUD" -> {
                 row(g,"Edit HUD position","Drag and drop","EDIT",cx,y,cw,step,mx,my,
-                    ()->minecraft.gui.setScreen(new HudDragScreen(this)));y+=step;
+                    ()->minecraft.setScreen(new HudDragScreen(this)));y+=step;
                 slider(g,"width","Mini HUD width",cfg().width,240,380," px",v->cfg().width=v,cx,y,cw,step,mx,my);y+=step;
                 slider(g,"scale","HUD scale",Math.round(cfg().scale*100f),60,250,"%",v->cfg().scale=v/100f,cx,y,cw,step,mx,my);y+=step;
                 slider(g,"corner","Corner radius",cfg().cornerRadius,6,24,"",v->cfg().cornerRadius=v,cx,y,cw,step,mx,my);y+=step;
@@ -327,10 +327,8 @@ public final class HudSettingsScreen extends Screen {
         }
         if (singing) {
             String line=truncate(lyric.text(),contentW);
-            float frontier=cfg().karaokeWave ?
-                (lyric.wordTimes().isEmpty()?line.length()*LyricsService.highlightFraction(lyric,ms)
-                    :LyricsService.frontierForWords(lyric,ms,line)) : 0f;
-            lyricPreview(g,line,tx,h-18,frontier,contentW,accent);
+            if(cfg().karaokeWave) WordKaraoke.draw(g,lyric,line,0,ms,tx,h-18,11,accent,false);
+            else text(g,line,tx,h-18,11,0xFFFFFFFF,false);
         } else if(track==null) {
             String demo="Music Display lyrics preview";
             float phase=(System.nanoTime()/1_000_000_000f)%5.0f;
@@ -402,5 +400,5 @@ public final class HudSettingsScreen extends Screen {
         if(dragging!=null){dragging.set(e.x());dragging=null;cfg().save();return true;}
         return super.mouseReleased(e);
     }
-    @Override public void onClose(){cfg().save();minecraft.gui.setScreen(parent);}
+    @Override public void onClose(){cfg().save();minecraft.setScreen(parent);}
 }
