@@ -20,6 +20,10 @@ final class WordTimingTest {
         var cjk=WordLyrics.parseTtml("<tt><body><p begin='1s' end='4s'><span begin='1s' end='2s'>\u3042</span><span begin='2s' end='4s'>\u3044</span></p></body></tt>");
         check(cjk.getFirst().words().size()==2,"Adjacent CJK units retain their own times");
         check(WordLyrics.fromStarts("go go",List.of(1000L,2000L),2500).get(1).from()==3,"Repeated words keep source offsets");
+        var original=List.of(new LyricsService.Line(1200,"Say stay now",List.of()));
+        var enriched=WordLyrics.enrich(original,lines);
+        check(enriched.getFirst().ms()==1200 && enriched.getFirst().text().equals("Say stay now"),"Word source must preserve 1.0.5 line anchors and text");
+        check(enriched.getFirst().words().getFirst().begin()==1200 && enriched.getFirst().words().get(1).end()-enriched.getFirst().words().get(1).begin()==2500,"Enrichment keeps word duration inside multiword lines");
         var line=new LyricsService.TimedLine(lines.getFirst().text(),1000,6000,words.stream().map(LyricsService.Word::begin).toList(),words);
         class Paint implements WordKaraoke.Painter {
             List<Float> edges=new ArrayList<>();
@@ -49,14 +53,15 @@ final class WordTimingTest {
             check(actual.words().get(1).end()==3900,"Service must preserve TTML ends");
         });
         c.setScreen(() -> new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("Word timing verification")) {
-            @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float delta) {
+            @Override public void render(net.minecraft.client.gui.GuiGraphics g,int mx,int my,float delta) {
                 g.fill(0,0,width,height,0xFF15151B);
-                g.pose().pushMatrix();
-                g.pose().translate(140,32).scale(.8f,.8f);
-                var clipping=WordKaraoke.painter(g,true);clipping.clip(0,0,100,30);
-                check(g.containsPointInScissor(160,40),"Translated/scaled word clipping was transformed twice");
-                check(!g.containsPointInScissor(260,40),"Word clipping must stay within its bounds");
-                clipping.unclip();g.pose().popMatrix();
+                for(float zoom:new float[]{.8f,1.84f}) {
+                    g.pose().pushMatrix();g.pose().translate(140,32).scale(zoom,zoom);
+                    var clipping=WordKaraoke.painter(g,true);clipping.clip(0,0,100,30);
+                    check(g.containsPointInScissor(Math.round(140+30*zoom),Math.round(32+10*zoom)),"Translated/scaled word clipping was transformed twice");
+                    check(!g.containsPointInScissor(Math.round(140+110*zoom),Math.round(32+10*zoom)),"Word clipping must stay within its bounds");
+                    clipping.unclip();g.pose().popMatrix();
+                }
                 long[] samples={1100,2650,3900,4250,4800};
                 for(int i=0;i<samples.length;i++) {
                     g.drawString(font,"Playback "+samples[i]+" ms",22,24+i*40,0xFFBBBBBB,false);

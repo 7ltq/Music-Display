@@ -78,7 +78,7 @@ public final class CloudBackdrop {
          boolean ra = a.ready(key);
          boolean rb = b.ready(key);
          if (!ra && !rb) {
-            g.fillGradient(0, 0, width, height, palette.primary(), palette.secondary());
+            main.walksy.lib.core.render.GuiContext.graphics(g).fillRoundedGradient(0,0,width,height,palette.primary(),palette.primary(),palette.secondary(),palette.secondary(),radius);
          } else {
             float t = phase();
             float u1 = xOffset(t, MARGIN, 0);
@@ -280,4 +280,3 @@ public final class CloudBackdrop {
       }
    }
 }
-

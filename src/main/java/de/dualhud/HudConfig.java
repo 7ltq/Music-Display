@@ -28,6 +28,8 @@ public final class HudConfig {
    public String worldLyricsMode = "AROUND_YOU";
    public String hudStyle = "CLASSIC";
    public boolean liquidGlass = true;
+   public boolean playerGlass = true;
+   public boolean miniGlass = false;
    public boolean glassHighlights = true;
    public boolean karaokeWave = true;
    public boolean lyricsFocus = false;
@@ -68,6 +70,8 @@ public final class HudConfig {
             this.guideStep = integer(p, "guideStep", 0, 0, 4);
             this.anchor = p.getProperty("anchor", this.anchor);
             this.liquidGlass = Boolean.parseBoolean(p.getProperty("liquidGlass", "true"));
+            this.playerGlass = Boolean.parseBoolean(p.getProperty("playerGlass", "true"));
+            this.miniGlass = Boolean.parseBoolean(p.getProperty("miniGlass", "false"));
             this.glassHighlights = Boolean.parseBoolean(p.getProperty("glassHighlights", "true"));
             this.karaokeWave = Boolean.parseBoolean(p.getProperty("karaokeWave", "true"));
             this.lyricsFocus = Boolean.parseBoolean(p.getProperty("lyricsFocus", "false"));
@@ -159,6 +163,8 @@ public final class HudConfig {
       p.setProperty("theme", this.theme);
       p.setProperty("motionPreset", this.motionPreset);
       p.setProperty("liquidGlass", this.liquidGlass + "");
+      p.setProperty("playerGlass", this.playerGlass + "");
+      p.setProperty("miniGlass", this.miniGlass + "");
       p.setProperty("glassHighlights", this.glassHighlights + "");
       p.setProperty("providerMode", "AUTO");
       p.setProperty("detectAppleMusic", this.detectAppleMusic + "");
@@ -186,4 +192,3 @@ public final class HudConfig {
       }
    }
 }
-
