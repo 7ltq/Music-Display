@@ -47,6 +47,7 @@ final class PlayerFeaturesTest {
    var xm=MediaControlScreen.class.getDeclaredMethod("volumeX");xm.setAccessible(true);
    var ym=MediaControlScreen.class.getDeclaredMethod("volumeY");ym.setAccessible(true);
    int art=(Integer)am.invoke(player),y=(Integer)ym.invoke(player),x=(Integer)xm.invoke(player);
+   check(y>=4 && y+art+4<=player.height,"Vertical volume handle stays inside the player");
    var event=new MouseButtonEvent(x+2,y+art*.25,new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0));
    check(player.mouseClicked(event,false),"App volume press");
    try(var paths=Files.list(dir.resolve("commands"))){check(paths.findAny().isEmpty(),"Volume waits for release");}
