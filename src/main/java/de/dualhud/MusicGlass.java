@@ -36,8 +36,11 @@ public final class MusicGlass {
         GlassStyle style=appearance.restyle(base);
         // CLEAR is the default. Native appearance controls remain authoritative until customized.
         if(!custom.equals(LiquidGlass.CLEAR)) style=custom.style(10,1).exemptFromAppearance();
-        if(part==Part.FILL)style=style.tint(Theme.get().accentRgb(),.65f);
+        if(part==Part.FILL)style=style.tint(0xFFFFFF,.72f).exemptFromAppearance();
+        if(part==Part.TRACK)style=style.tint(0xFFFFFF,.12f).exemptFromAppearance();
+        if(part==Part.KNOB)style=style.tint(0xFFFFFF,.9f).exemptFromAppearance();
         float corner=custom.equals(LiquidGlass.CLEAR)?appearance.cornerRadius(style,radius,w,h):custom.cornerRadius(1,w,h);
+        if(part==Part.KNOB)corner=Math.min(w,h)*.5f;
         var stratum=main.walksy.lib.core.render.WLRenderSystem.contentStratum();
         boolean top=part!=Part.MINI;
         if(!top)hudQueued=true;

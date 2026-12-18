@@ -1,5 +1,6 @@
 package de.dualhud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -32,6 +33,11 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
    private record LyricTarget(int x,int y,int width,int height,long start,String track) {}
    private final List<LyricTarget> lyricTargets=new ArrayList<>();
    private boolean seekDragging;
+   private int pressedControl;
+   private boolean volumeDragging;
+   private float volumeFraction;
+   private String volumeTrack="";
+   private long volumeChanged;
    private float seekFraction;
 
    public MediaControlScreen(Screen parent) {
@@ -103,20 +109,20 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
          progress = this.seekFraction;
       }
 
-      int accent = UiTheme.accent(DualMusicHud.config());
+      int accent = 0xFFFFFFFF;
       if(!MusicGlass.draw(ctx,artX,barY,artSize,6,3,MusicGlass.Part.TRACK,false)) this.round(ctx, artX, barY, artSize, 6.0F, 3.0F, 1735820945);
       if (progress > 0.005F) {
          if(!MusicGlass.draw(ctx,artX,barY,Math.max(3,artSize*progress),6,3,MusicGlass.Part.FILL,false)) this.round(ctx, artX, barY, Math.max(3.0F, artSize * progress), 6.0F, 3.0F, accent);
       }
 
-      if(!MusicGlass.draw(ctx,artX+artSize*progress-5,barY-3,10,12,6,MusicGlass.Part.KNOB,this.seekDragging)) this.round(ctx, artX + artSize * progress - 5.0F, barY - 3, 10.0F, 12.0F, 6.0F, -854273);
+      if(!MusicGlass.draw(ctx,artX+artSize*progress-6,barY-3,12,12,6,MusicGlass.Part.KNOB,this.seekDragging)) this.round(ctx, artX + artSize * progress - 6.0F, barY - 3, 12.0F, 12.0F, 6.0F, -854273);
       String elapsed = this.clock(this.seekDragging ? (long)((float)duration * progress) : pos);
       this.text(ctx, elapsed, artX, barY + 12, 12.5F, -1251600, false);
       String end = this.clock(duration);
       float smoothWidth = WalksyUiBridge.width(end, 12.5F, false);
       int endWidth = smoothWidth >= 0.0F ? Math.round(smoothWidth) : this.font.width(end);
       this.text(ctx, end, artX + artSize - endWidth, barY + 12, 12.5F, -1251600, false);
-      int lyricX = artX + artSize + Math.max(48, this.width / 14);
+      int lyricX = Math.max(artX + artSize + Math.max(48, this.width / 14),volumeX()+22);
       int lyricWidth = Math.max(55, this.width - lyricX - 18);
       long lyricTime = Math.max(0L, pos + DualMusicHud.config().lyricOffsetMs);
       LyricsService.TimedLine active = track != null ? LyricsService.timedLine(lyricTime, duration) : null;
@@ -215,7 +221,26 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
       this.control(ctx, artX, buttonsY, bw, 20, ICON_PREVIOUS, mouseX, mouseY);
       this.control(ctx, artX + bw + gap, buttonsY, bw, 20, track != null && track.playing() ? ICON_PAUSE : ICON_PLAY, mouseX, mouseY);
       this.control(ctx, artX + 2 * (bw + gap), buttonsY, bw, 20, ICON_NEXT, mouseX, mouseY);
+      drawVolume(ctx,track,mouseX,mouseY);
       this.drawCloseButton(ctx, this.width - 35, 8, 27, 27, mouseX, mouseY);
+   }
+
+   private int volumeWidth(){return 4;}
+   private int volumeLength(){return 36;}
+   private int volumeX(){int bw=Math.max(36,(artSize()-12)/3);return 22+2*(bw+6)+bw+12;}
+   private int volumeY(){return buttonY()-8;}
+   private float volumePosition(double my){return clamp(1-(float)((my-volumeY())/volumeLength()));}
+   private void drawVolume(GuiGraphicsExtractor g,MediaBridge.Track track,int mx,int my) {
+      if(track==null)return;
+      int live=AppVolumeStatus.read(track.provider());
+      if(live<0)return;
+      if(!volumeDragging && System.nanoTime()-volumeChanged>1_500_000_000L)volumeFraction=live/100f;
+      int x=volumeX(),y=volumeY(),h=volumeLength();
+      float top=y+h*(1-volumeFraction);
+      if(!MusicGlass.draw(g,x,y,4,h,2,MusicGlass.Part.TRACK,false))round(g,x,y,4,h,2,0x24FFFFFF);
+      if(volumeFraction>0)if(!MusicGlass.draw(g,x,top,4,Math.max(2,h*volumeFraction),2,MusicGlass.Part.FILL,false))round(g,x,top,4,h*volumeFraction,2,0xCCFFFFFF);
+      if(!MusicGlass.draw(g,x-2,top-4,8,8,4,MusicGlass.Part.KNOB,volumeDragging))round(g,x-2,top-4,8,8,4,0xFFFFFFFF);
+      if(volumeDragging || inside(mx,my,x-6,y-6,16,h+12))text(g,Math.round(volumeFraction*100)+"%",x-9,y-14,10,0xCCFFFFFF,false);
    }
 
    private void drawPlainLyrics(GuiGraphicsExtractor g, int x, int y, int w, int availableHeight, int accent) {
@@ -296,13 +321,14 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
 
    @Override
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-      if (event.button() != 1 && event.button() != 0) {
+      if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
          return super.mouseClicked(event, doubleClick);
       }
 
+      pressedControl = 0;
       double x = event.x();
       double y = event.y();
-      if(event.button()==0) for(var target:lyricTargets) {
+      if(event.button()==InputConstants.MOUSE_BUTTON_LEFT) for(var target:lyricTargets) {
          if(inside(x,y,target.x,target.y,target.width,target.height)) {
             var playing=MediaBridge.get(DualMusicHud.config());
             if(playing==null || !target.track.equals(playing.title()+"|"+playing.artist()))return false;
@@ -310,16 +336,20 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
          }
       }
       int aw = this.artSize();
+      var playingVolume=MediaBridge.get(DualMusicHud.config());
+      if(playingVolume!=null && AppVolumeStatus.read(playingVolume.provider())>=0 && inside(x,y,volumeX()-6,volumeY()-6,16,volumeLength()+12)) {
+         volumeDragging=true;volumeTrack=playingVolume.provider();volumeFraction=volumePosition(y);return true;
+      }
       int bx = 22;
       int gap = 6;
       int bw = Math.max(36, (aw - 2 * gap) / 3);
       if (this.inside(x, y, this.width - 34, 8, 26, 25)) {
-         this.onClose();
+         pressedControl = 1;
          return true;
       }
 
       if (LyricsService.hasPlainLyrics()) {
-         int lyricX = 22 + this.artSize() + Math.max(48, this.width / 14);
+         int lyricX = Math.max(22 + this.artSize() + Math.max(48, this.width / 14),volumeX()+22);
          int top = Math.max(48, this.height / 8);
          int footerY = Math.min(this.height - 36, top + Math.max(72, this.height - top - 80) + 3);
          if (this.inside(x, y, lyricX, footerY - 6, this.width - lyricX - 12, 26)) {
@@ -342,25 +372,20 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
          }
       }
 
-      if (this.inside(x, y, bx, this.buttonY(), bw, 20)) {
-         DiagnosticLog.record("CONTROL_CLICK_PREV");
-         MediaBridge.previous();
-         return true;
-      } else if (this.inside(x, y, bx + bw + gap, this.buttonY(), bw, 20)) {
-         DiagnosticLog.record("CONTROL_CLICK_PLAY");
-         MediaBridge.togglePlayPause();
-         return true;
-      } else if (this.inside(x, y, bx + 2 * (bw + gap), this.buttonY(), bw, 20)) {
-         DiagnosticLog.record("CONTROL_CLICK_NEXT");
-         MediaBridge.next();
-         return true;
-      } else {
-         return super.mouseClicked(event, doubleClick);
-      }
+      pressedControl = controlAt(x,y);
+      return pressedControl!=0 || super.mouseClicked(event,doubleClick);
+   }
+
+   private int controlAt(double x,double y) {
+      if(inside(x,y,width-35,8,27,27))return 1;
+      int bw=Math.max(36,(artSize()-12)/3);
+      for(int i=0;i<3;i++)if(inside(x,y,22+i*(bw+6),buttonY(),bw,20))return i+2;
+      return 0;
    }
 
    @Override
    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+      if(volumeDragging){volumeFraction=volumePosition(event.y());return true;}
       if (this.seekDragging) {
          this.seekFraction = this.position(event.x(), 22, this.artSize());
          return true;
@@ -371,8 +396,30 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
 
    @Override
    public boolean mouseReleased(MouseButtonEvent event) {
+      if(event.button()!=InputConstants.MOUSE_BUTTON_LEFT)return super.mouseReleased(event);
+      if(volumeDragging) {
+         volumeDragging=false;volumeFraction=volumePosition(event.y());
+         var playing=MediaBridge.get(DualMusicHud.config());
+         if(playing!=null && playing.provider().equals(volumeTrack) && AppVolumeStatus.read(playing.provider())>=0) {
+            MediaBridge.setAppVolume(Math.round(volumeFraction*100));volumeChanged=System.nanoTime();
+         }
+         return true;
+      }
+      if(pressedControl!=0) {
+         int pressed=pressedControl;pressedControl=0;
+         if(controlAt(event.x(),event.y())==pressed) {
+            switch(pressed) {
+               case 1 -> onClose();
+               case 2 -> MediaBridge.previous();
+               case 3 -> MediaBridge.togglePlayPause();
+               case 4 -> MediaBridge.next();
+            }
+         }
+         return true;
+      }
       if (this.seekDragging) {
          this.seekDragging = false;
+         this.seekFraction = this.position(event.x(),22,this.artSize());
          MediaBridge.Track current = MediaBridge.get(DualMusicHud.config());
          if (current != null && current.durationMs() > 0L) {
             MediaBridge.seek((long)(this.seekFraction * (float)current.durationMs()));
