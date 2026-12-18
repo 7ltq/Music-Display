@@ -129,6 +129,35 @@ final class WordLyrics {
             if(timed && end>begin && !value.isBlank()) pieces.add(new Piece(value,begin,end,from,text.length()));
         }
     }
+    /** Add matched word timings without changing the existing line text or line anchors. */
+    static List<LyricsService.Line> enrich(List<LyricsService.Line> baseline,List<LyricsService.Line> precise) {
+        var result=new ArrayList<LyricsService.Line>();
+        for(var line:baseline) {
+            var spans=new ArrayList<int[]>();var matches=Pattern.compile("\\S+").matcher(line.text());
+            while(matches.find())spans.add(new int[]{matches.start(),matches.end()});
+            LyricsService.Line best=null;long distance=1501;
+            for(var candidate:precise) {
+                if(candidate.words().size()!=spans.size() || candidate.words().isEmpty())continue;
+                long delta=Math.abs(candidate.words().getFirst().begin()-line.ms());
+                if(delta>=distance)continue;
+                boolean same=true;
+                for(int w=0;w<spans.size();w++) {
+                    var span=spans.get(w);
+                    if(!normalize(line.text().substring(span[0],span[1])).equals(normalize(candidate.words().get(w).text()))){same=false;break;}
+                }
+                if(same){best=candidate;distance=delta;}
+            }
+            if(best==null || !line.words().isEmpty()){result.add(line);continue;}
+            long shift=line.ms()-best.words().getFirst().begin();var words=new ArrayList<LyricsService.Word>();
+            for(int w=0;w<spans.size();w++) {
+                var span=spans.get(w);var source=best.words().get(w);
+                words.add(new LyricsService.Word(line.text().substring(span[0],span[1]),source.begin()+shift,source.end()+shift,span[0],span[1]));
+            }
+            result.add(new LyricsService.Line(line.ms(),line.text(),words.stream().map(LyricsService.Word::begin).toList(),words));
+        }
+        return List.copyOf(result);
+    }
+
     static List<LyricsService.Line> lookup(MediaBridge.Track track) throws Exception {
         var search=get(API+"search?musicName="+encode(track.title())+"&artistName="+encode(track.artist())+"&pageSize=8");
         var items=search.getAsJsonObject("data").getAsJsonArray("items");
