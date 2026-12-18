@@ -1,6 +1,6 @@
-# Music Display 1.0.6 for 26.3
+# Music Display 1.0.7 for 26.3
 
-Full feature backport of Music Display 1.0.6+26.4, including the English WalksyLib tutorial, persistent clickable first-launch notification, right-side Replay tutorial button, single instrumental dot countdown, stronger animated album colors, mini and expanded HUD, Windows music integration and both in-world lyrics modes.
+Full feature backport of Music Display 1.0.7+26.4, including the English WalksyLib tutorial, persistent clickable first-launch notification, right-side Replay tutorial button, single instrumental dot countdown, stronger animated album colors, mini and expanded HUD, Windows music integration and both in-world lyrics modes.
 
 Windows x64. Fabric Loader 0.20.1+. Install Fabric API 0.169.4+26.3 and WalksyLib 2.0.10+26.3 separately. Java 25 or newer is required. Press O for settings and I for the expanded player. Existing user keybindings are preserved.
 
@@ -10,4 +10,4 @@ Run gradle -Pqa runClientGameTest for isolated OpenGL client verification. The t
 
 Source base https://github.com/7ltq/Music-Display at f360b7192600a401d8395175a5fff8ea94bb5ed1. Backport adaptations are included in this source package.
 
-Word timings are read from Enhanced LRC and TTML. When LRCLIB provides only line timestamps, the mod searches the public AMLL TTML API. Title and artist are sent to the lyrics services. Without word timings, the active line is highlighted without a simulated word sweep.
+Word timings are read from Enhanced LRC and TTML. When LRCLIB provides only line timestamps, the mod searches the public AMLL TTML API. Title and artist are sent to the lyrics services. Without word timings, an estimated karaoke wave remains available. Sustained-word glow uses source word timings only.

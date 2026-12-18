@@ -215,8 +215,8 @@ public final class WalksyMusicConfig implements WalksyLibApi {
                   WordKaraoke.draw(new WordKaraoke.Painter() {
                      public float width(String value,float size){return previewWidth(canvas,value,size);}
                      public void text(String value,float x,float y,float size,int color){previewText(canvas,value,x,y,size,color);}
-                     public void clip(float l,float t,float r,float b){graphics.enableScissorWithin(l,t,r,b);}
-                     public void unclip(){graphics.disableScissor();}
+                     public void clip(float l,float t,float r,float b){graphics.context().extractor().enableScissor((int)Math.floor(l),(int)Math.floor(t),(int)Math.ceil(r),(int)Math.ceil(b));}
+                     public void unclip(){graphics.context().extractor().disableScissor();}
                   },active,line,0,ms,tx,lyricY,lyricSize,highlight);
                } else {
                   previewText(canvas, line, tx, lyricY, lyricSize, -1577739);
