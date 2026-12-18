@@ -247,6 +247,7 @@ public final class DualMusicHud implements ClientModInitializer {
 
    private static void renderCard(GuiGraphicsExtractor ctx, Minecraft mc, int x, int y, boolean preview) {
       if (config != null) {
+         main.walksy.lib.core.render.WLRenderSystem.beginHud();
          MediaBridge.Track track = MediaBridge.get(config);
          if (!preview) {
             LyricsService.update(track);
@@ -275,7 +276,15 @@ public final class DualMusicHud implements ClientModInitializer {
          ctx.pose().pushMatrix();
          ctx.pose().translate(x, y);
          ctx.pose().scale(fit, fit);
+         if(config.liquidGlass && config.miniGlass) {
+            var background=new java.util.ArrayList<main.walksy.lib.core.render.element.WLElement>();
+            main.walksy.lib.core.render.WLGraphics2D.capture(background,()->CloudBackdrop.drawWalksyCard(ctx, mc, palette, w, h, Math.min(28, Math.max(10, config.cornerRadius + 6)), Math.round(config.miniOpacity * 2.55F)));
+            background.forEach(main.walksy.lib.core.render.WLRenderSystem.contentStratum()::addEarly);
+         } else {
          CloudBackdrop.drawWalksyCard(ctx, mc, palette, w, h, Math.min(28, Math.max(10, config.cornerRadius + 6)), Math.round(config.miniOpacity * 2.55F));
+         }
+         ctx.nextStratum();
+         MusicGlass.draw(ctx,0,0,w,h,Math.min(28,config.cornerRadius+6),MusicGlass.Part.MINI,false);
          ctx.enableScissor(0,0,w,h);
          if (config.showAlbumArt) {
             int artSize = 82;
@@ -350,7 +359,7 @@ public final class DualMusicHud implements ClientModInitializer {
                   line = "";
                }
 
-               var lyricPainter=WordKaraoke.painter(ctx,true);
+               var lyricPainter=WordKaraoke.painter(ctx,true,LyricsFont.needsMinecraft(line));
                var lyricRows=WordKaraoke.wrap(lyricPainter,line,w-32,12f,2);
                String[] wrapped={lyricRows.isEmpty()?"":lyricRows.get(0).text(),lyricRows.size()<2?"":lyricRows.get(1).text()};
                if (!preview) {
@@ -432,6 +441,7 @@ public final class DualMusicHud implements ClientModInitializer {
 
          ctx.disableScissor();
          ctx.pose().popMatrix();
+         main.walksy.lib.core.render.WLRenderSystem.endHud();
       }
    }
 

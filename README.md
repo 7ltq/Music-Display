@@ -4,7 +4,15 @@
 
 Music Display brings your music into Minecraft with a compact Mini HUD, an expanded player, album artwork, playback information, and animated lyrics. Its Liquid Glass-inspired interface uses colors extracted from the current album cover.
 
-## Word-level karaoke in 1.0.7
+## Update 1.0.8
+
+Native WalksyLib Liquid Glass is available for expanded player buttons, the seek slider and the close button. Configure these under Appearance > Liquid Glass. Mini HUD glass is optional. The controls inherit WalksyLib appearance until their native glass editors are customized.
+
+Click a synchronized lyric line in the expanded player to seek to it. The configured lyric offset is accounted for. Cyrillic lyrics use the existing Poppins and Noto Sans font files through WalksyLib text rendering.
+
+Line timestamps from the original lyrics source remain unchanged when matching word timings are added. The original 1.0.5 line-only highlight pacing is retained, and sustained-word glow and movement are softer.
+
+## Word-level karaoke
 
 Each word uses its own begin and end timestamps. Sustained words fill slowly and gain a soft duration-based glow, lift and subtle scale. Words sung for less than half a second have no added glow. The highlight is linear within each word. Glow builds toward the word end and decays afterward.
 

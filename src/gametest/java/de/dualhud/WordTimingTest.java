@@ -20,6 +20,10 @@ final class WordTimingTest {
         var cjk=WordLyrics.parseTtml("<tt><body><p begin='1s' end='4s'><span begin='1s' end='2s'>\u3042</span><span begin='2s' end='4s'>\u3044</span></p></body></tt>");
         check(cjk.getFirst().words().size()==2,"Adjacent CJK units retain their own times");
         check(WordLyrics.fromStarts("go go",List.of(1000L,2000L),2500).get(1).from()==3,"Repeated words keep source offsets");
+        var original=List.of(new LyricsService.Line(1200,"Say stay now",List.of()));
+        var enriched=WordLyrics.enrich(original,lines);
+        check(enriched.getFirst().ms()==1200 && enriched.getFirst().text().equals("Say stay now"),"Word source must preserve 1.0.5 line anchors and text");
+        check(enriched.getFirst().words().getFirst().begin()==1200 && enriched.getFirst().words().get(1).end()-enriched.getFirst().words().get(1).begin()==2500,"Enrichment keeps word duration inside multiword lines");
         var line=new LyricsService.TimedLine(lines.getFirst().text(),1000,6000,words.stream().map(LyricsService.Word::begin).toList(),words);
         class Paint implements WordKaraoke.Painter {
             List<Float> edges=new ArrayList<>();
