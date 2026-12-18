@@ -40,7 +40,7 @@ jar {
     from('LICENSE')
 }
 
-if (project.hasProperty("qa")) {
+if (project.hasProperty("qa") || project.hasProperty("qaVisual")) {
     fabricApi.configureTests {
         createSourceSet = true
         modId = 'musicdisplay_test'
@@ -84,14 +84,14 @@ tasks.register('inspectMinecraftRenderingApi') {
 if (project.hasProperty('qaVisual')) {
     loom.runs.register('guidePreview') {
         client()
-        runDir('build/run/guide-visual')
-        environmentVariable 'APPDATA', file('build/run/guide-visual/isolated-media').absolutePath
+        source(sourceSets.gametest)
+        runDir('build/run/player-visual')
+        property 'dualmusichud.playerPreview', 'true'
+        property 'dualmusichud.miniPreview', (project.findProperty('qaMiniPreview') ?: 'false')
+        environmentVariable 'APPDATA', file('build/run/player-visual/isolated-media').absolutePath
         property 'dualmusichud.snapshot', 'true'
         property 'dualmusichud.wordLive', (project.findProperty('qaWordLive') ?: 'false')
         property 'dualmusichud.live', 'false'
         programArgs '--graphicsBackend', 'opengl'
     }
 }
-
-
-

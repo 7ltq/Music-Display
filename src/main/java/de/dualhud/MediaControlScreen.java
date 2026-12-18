@@ -10,13 +10,13 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-public final class MediaControlScreen extends Screen {
+public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen {
    private static final Identifier ICON_CLOSE = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/close.png");
    private static final Identifier ICON_PREVIOUS = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/previous.png");
    private static final Identifier ICON_PLAY = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/play.png");
    private static final Identifier ICON_PAUSE = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/pause.png");
    private static final Identifier ICON_NEXT = Identifier.fromNamespaceAndPath("dualmusichud", "gui/icon/next.png");
-   private final Screen parent;
+
    private String lastActiveKey = "";
    private String fadingText = "";
    private String previousShownText = "";
@@ -29,12 +29,13 @@ public final class MediaControlScreen extends Screen {
    private List<String> cachedPlainWrapped = List.of();
    private List<String> cachedPlainSource = List.of();
    private int cachedPlainWidth = -1;
+   private record LyricTarget(int x,int y,int width,int height,long start,String track) {}
+   private final List<LyricTarget> lyricTargets=new ArrayList<>();
    private boolean seekDragging;
    private float seekFraction;
 
    public MediaControlScreen(Screen parent) {
-      super(Component.literal("Music Display"));
-      this.parent = parent;
+      super(parent,"Music Display");
    }
 
    private int artSize() {
@@ -63,8 +64,9 @@ public final class MediaControlScreen extends Screen {
    }
 
    @Override
-   public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
-      
+   public void extract(main.walksy.lib.core.render.WLGraphics2D graphics,int mouseX,int mouseY,float delta) {
+      GuiGraphicsExtractor ctx=graphics.context().extractor();
+      lyricTargets.clear();
       Minecraft mc = Minecraft.getInstance();
       MediaBridge.Track track = MediaBridge.get(DualMusicHud.config());
       if (track != null) {
@@ -74,6 +76,7 @@ public final class MediaControlScreen extends Screen {
       AlbumPalette fallback = track == null ? AlbumPalette.DEMO : AlbumPalette.forProvider(track.provider());
       AlbumPalette pal = track != null ? ArtworkTexture.palette(mc, fallback) : fallback;
       CloudBackdrop.draw(ctx, mc, pal, this.width, this.height);
+      ctx.nextStratum();
       int margin = 22;
       int artSize = this.artSize();
       int artX = margin;
@@ -101,12 +104,12 @@ public final class MediaControlScreen extends Screen {
       }
 
       int accent = UiTheme.accent(DualMusicHud.config());
-      this.round(ctx, artX, barY, artSize, 6.0F, 3.0F, 1735820945);
+      if(!MusicGlass.draw(ctx,artX,barY,artSize,6,3,MusicGlass.Part.TRACK,false)) this.round(ctx, artX, barY, artSize, 6.0F, 3.0F, 1735820945);
       if (progress > 0.005F) {
-         this.round(ctx, artX, barY, Math.max(3.0F, artSize * progress), 6.0F, 3.0F, accent);
+         if(!MusicGlass.draw(ctx,artX,barY,Math.max(3,artSize*progress),6,3,MusicGlass.Part.FILL,false)) this.round(ctx, artX, barY, Math.max(3.0F, artSize * progress), 6.0F, 3.0F, accent);
       }
 
-      this.round(ctx, artX + artSize * progress - 5.0F, barY - 3, 10.0F, 12.0F, 6.0F, -854273);
+      if(!MusicGlass.draw(ctx,artX+artSize*progress-5,barY-3,10,12,6,MusicGlass.Part.KNOB,this.seekDragging)) this.round(ctx, artX + artSize * progress - 5.0F, barY - 3, 10.0F, 12.0F, 6.0F, -854273);
       String elapsed = this.clock(this.seekDragging ? (long)((float)duration * progress) : pos);
       this.text(ctx, elapsed, artX, barY + 12, 12.5F, -1251600, false);
       String end = this.clock(duration);
@@ -167,12 +170,13 @@ public final class MediaControlScreen extends Screen {
             LyricsService.TimedLine entry = visible.get(i);
             boolean focus = DualMusicHud.config().lyricsFocus;
             float scale = i == 0 ? Math.max(1.32F, Math.min(1.84F, lyricWidth / 195.0F)) : (focus ? 1.1F : 1.22F);
-            String shown = WordKaraoke.fit(WordKaraoke.painter(ctx,true),entry.text(),lyricWidth/scale-4,12.5f);
+            String shown = WordKaraoke.fit(WordKaraoke.painter(ctx,true,LyricsFont.needsMinecraft(entry.text())),entry.text(),lyricWidth/scale-4,12.5f);
             int yy = lyricY + i * lyricStep;
             if (instrumental) {
                if (entry.startMs() <= lyricTime) continue;
                yy = lyricY + instrumentalRow++ * lyricStep;
             }
+            lyricTargets.add(new LyricTarget(lyricX,yy-3,lyricWidth,lyricStep,entry.startMs(),trackKey));
             if (i == 0 && lyricTime >= entry.startMs()) {
                if (DualMusicHud.config().karaokeWave) {
                   ctx.pose().pushMatrix();
@@ -267,13 +271,13 @@ public final class MediaControlScreen extends Screen {
    private void drawCloseButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int mx, int my) {
       boolean hovered = mx >= x && mx < x + w && my >= y && my < y + h;
       int surface = hovered ? UiTheme.accent(DualMusicHud.config()) : 2020045698;
-      this.round(g, x, y, w, h, h / 2.0F, surface);
-      int c = hovered ? -15196116 : -1183753;
+      if(!MusicGlass.draw(g,x,y,w,h,h/2f,MusicGlass.Part.BUTTON,hovered)) this.round(g, x, y, w, h, h / 2.0F, surface);
+      int c = main.walksy.lib.core.gui.style.Theme.get().label();
       this.blitIcon(g, ICON_CLOSE, x + (w - 12) / 2, y + (h - 12) / 2, 12, c);
    }
 
    private void blitIcon(GuiGraphicsExtractor g, Identifier id, int x, int y, int size, int color) {
-      g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0.0F, 0.0F, size, size, 64, 64, 64, 64, color);
+      MusicGlass.icon(g,id,x,y,size,color);
    }
 
    private void round(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int color) {
@@ -298,6 +302,13 @@ public final class MediaControlScreen extends Screen {
 
       double x = event.x();
       double y = event.y();
+      if(event.button()==0) for(var target:lyricTargets) {
+         if(inside(x,y,target.x,target.y,target.width,target.height)) {
+            var playing=MediaBridge.get(DualMusicHud.config());
+            if(playing==null || !target.track.equals(playing.title()+"|"+playing.artist()))return false;
+            MediaBridge.seek(Math.clamp(target.start-DualMusicHud.config().lyricOffsetMs,0L,Math.max(0L,playing.durationMs())));return true;
+         }
+      }
       int aw = this.artSize();
       int bx = 22;
       int gap = 6;
@@ -386,9 +397,9 @@ public final class MediaControlScreen extends Screen {
    private void control(GuiGraphicsExtractor g, int x, int y, int w, int h, Identifier icon, int mx, int my) {
       boolean hovered = this.inside(mx, my, x, y, w, h);
       int surface = hovered ? UiTheme.accent(DualMusicHud.config()) : 2020045698;
-      this.round(g, x, y, w, h, h / 2.0F, surface);
+      if(!MusicGlass.draw(g,x,y,w,h,h/2f,MusicGlass.Part.BUTTON,hovered)) this.round(g, x, y, w, h, h / 2.0F, surface);
       int iconSize = 14;
-      this.blitIcon(g, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize, hovered ? -15196116 : -789510);
+      this.blitIcon(g, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize, main.walksy.lib.core.gui.style.Theme.get().label());
    }
 
    private void drawKaraokeLine(GuiGraphicsExtractor ctx, String line, int x, int y, int accent, float scale, float frontier) {
@@ -457,6 +468,9 @@ public final class MediaControlScreen extends Screen {
       long s = Math.max(0L, time) / 1000L;
       return s / 60L + ":" + String.format("%02d", s % 60L);
    }
+
+   @Override
+   public boolean isPauseScreen() { return true; }
 
    @Override
    public void onClose() {
