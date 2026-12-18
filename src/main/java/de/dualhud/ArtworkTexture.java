@@ -2,8 +2,8 @@ package de.dualhud;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import java.nio.file.Files;
@@ -23,17 +23,17 @@ public final class ArtworkTexture {
 
     private ArtworkTexture() {}
 
-    public static void draw(GuiGraphicsExtractor context, Minecraft minecraft, int x, int y, int size) {
+    public static void draw(GuiGraphics context, Minecraft minecraft, int x, int y, int size) {
         update(minecraft);
         if (!available) return;
         if (!WalksyUiBridge.blitRounded(context,ID,x,y,size,textureWidth,textureHeight,Math.min(12,size*.12f)))
-            context.blit(GuiPipeline.TEXTURED, ID, x, y, 0, 0, size, size, textureWidth, textureHeight, textureWidth, textureHeight);
+            context.blit(RenderPipelines.GUI_TEXTURED, ID, x, y, 0, 0, size, size, textureWidth, textureHeight, textureWidth, textureHeight);
     }
 
     
-    public static void drawBlurredBackdrop(GuiGraphicsExtractor context, Minecraft minecraft, int width, int height) {
+    public static void drawBlurredBackdrop(GuiGraphics context, Minecraft minecraft, int width, int height) {
         update(minecraft);
-        if (blurAvailable) context.blit(GuiPipeline.TEXTURED, BLUR_ID, 0, 0, 0, 0, width, height, 64, 64, 64, 64);
+        if (blurAvailable) context.blit(RenderPipelines.GUI_TEXTURED, BLUR_ID, 0, 0, 0, 0, width, height, 64, 64, 64, 64);
     }
 
     public static boolean available(Minecraft minecraft) {
@@ -98,3 +98,4 @@ public final class ArtworkTexture {
         }
     }
 }
+

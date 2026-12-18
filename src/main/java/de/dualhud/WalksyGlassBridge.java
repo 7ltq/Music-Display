@@ -1,7 +1,7 @@
 package de.dualhud;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 import java.lang.reflect.Method;
 
@@ -15,12 +15,12 @@ final class WalksyGlassBridge {
     }
 
     
-    static boolean draw(GuiGraphicsExtractor extractor, float x, float y, float width, float height,
+    static boolean draw(GuiGraphics extractor, float x, float y, float width, float height,
                         float radius, HudConfig config, int tintRgb) {
         if (!available()) return false;
         try {
             Class<?> contextClass = Class.forName("main.walksy.lib.core.render.GuiContext");
-            Object graphics = contextClass.getMethod("graphics", GuiGraphicsExtractor.class).invoke(null, extractor);
+            Object graphics = contextClass.getMethod("graphics", GuiGraphics.class).invoke(null, extractor);
             Class<?> styleClass = Class.forName("main.walksy.lib.core.render.glass.api.GlassStyle");
             Object style = styleClass.getMethod("create").invoke(null);
             style = apply(styleClass, style, "tint", new Class<?>[]{int.class, float.class},
@@ -60,13 +60,13 @@ final class WalksyGlassBridge {
         }
     }
 
-    static boolean drawSettings(GuiGraphicsExtractor g, float x, float y, float w, float h,
+    static boolean drawSettings(GuiGraphics g, float x, float y, float w, float h,
                                 float radius, HudConfig config, boolean panel, boolean active,
                                 boolean hover, String role) {
         if (!available() || !config.liquidGlass || w < 1f || h < 1f) return false;
         try {
             Class<?> contextClass = Class.forName("main.walksy.lib.core.render.GuiContext");
-            Object graphics = contextClass.getMethod("graphics", GuiGraphicsExtractor.class).invoke(null, g);
+            Object graphics = contextClass.getMethod("graphics", GuiGraphics.class).invoke(null, g);
             Class<?> styleClass = Class.forName("main.walksy.lib.core.render.glass.api.GlassStyle");
             Object style;
             
@@ -140,3 +140,4 @@ final class WalksyGlassBridge {
         return m.invoke(style, values);
     }
 }
+

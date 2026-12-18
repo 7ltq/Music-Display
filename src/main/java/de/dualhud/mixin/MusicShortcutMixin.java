@@ -14,12 +14,13 @@ abstract class MusicShortcutMixin {
     // Yield to the mapped music shortcut only in gameplay. Ctrl+O still opens Friends.
     @Inject(method = "handleGlobalKeyPress", cancellable = true, at = @At(
         value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;toggleFriendsScreen()Z"))
-    private void musicdisplay$allowShortcut(InputConstants.Key key, boolean controlDown,
+    private void musicdisplay$allowShortcut(net.minecraft.client.input.KeyEvent key, boolean controlDown,
                                              CallbackInfoReturnable<Boolean> result) {
         Minecraft client = (Minecraft) (Object) this;
-        if (!controlDown && client.player != null && client.gui.screen() == null
-                && client.gui.overlay() == null && DualMusicHud.matchesShortcut(key)) {
+        if (!controlDown && client.player != null && client.screen == null
+                && client.getOverlay() == null && DualMusicHud.matchesShortcut(key)) {
             result.setReturnValue(false);
         }
     }
 }
+

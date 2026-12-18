@@ -20,8 +20,8 @@
   },
   "depends": {
     "fabricloader": ">=0.20.1",
-    "minecraft": "26.4",
-    "java": ">=25",
+    "minecraft": "1.21.11",
+    "java": ">=21",
     "fabric-api": "*",
     "walksylib": ">=2.0.10"
   },
@@ -33,3 +33,7 @@
   ],
   "icon": "assets/dualmusichud/icon.png"
 }
+
+
+
+

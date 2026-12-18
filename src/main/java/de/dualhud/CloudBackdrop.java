@@ -6,8 +6,8 @@ import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import main.walksy.lib.api.render.PreviewCanvas;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 public final class CloudBackdrop {
@@ -66,7 +66,7 @@ public final class CloudBackdrop {
       }
    }
 
-   private static void card(GuiGraphicsExtractor g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity, boolean walksy) {
+   private static void card(GuiGraphics g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity, boolean walksy) {
       if (width > 0 && height > 0) {
          int tw = Math.max(8, Math.min(1024, width + MARGIN));
          int th = Math.max(8, Math.min(512, height + MARGIN));
@@ -102,8 +102,8 @@ public final class CloudBackdrop {
       }
    }
 
-   private static void blitCard(GuiGraphicsExtractor g, Identifier id, int w, int h, int tw, int th, float u, float v, int tint) {
-      g.blit(GuiPipeline.TEXTURED, id, 0, 0, Math.round(u), Math.round(v), w, h, w, h, tw, th, tint);
+   private static void blitCard(GuiGraphics g, Identifier id, int w, int h, int tw, int th, float u, float v, int tint) {
+      g.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, Math.round(u), Math.round(v), w, h, w, h, tw, th, tint);
    }
 
    public static boolean drawPreview(PreviewCanvas canvas, Minecraft mc, AlbumPalette palette, float x, float y, float width, float height, float radius) {
@@ -141,15 +141,15 @@ public final class CloudBackdrop {
       }
    }
 
-   public static void drawWalksyCard(GuiGraphicsExtractor g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity) {
+   public static void drawWalksyCard(GuiGraphics g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity) {
       card(g, mc, palette, width, height, radius, opacity, true);
    }
 
-   public static void drawCard(GuiGraphicsExtractor g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity, boolean compact) {
+   public static void drawCard(GuiGraphics g, Minecraft mc, AlbumPalette palette, int width, int height, int radius, int opacity, boolean compact) {
       card(g, mc, palette, width, height, radius, opacity, false);
    }
 
-   public static void draw(GuiGraphicsExtractor graphics, Minecraft minecraft, AlbumPalette palette, int width, int height) {
+   public static void draw(GuiGraphics graphics, Minecraft minecraft, AlbumPalette palette, int width, int height) {
       long now = System.nanoTime();
       String paletteKey = palette.toString();
       if (!paletteKey.equals(motionTargetKey)) {
@@ -238,8 +238,8 @@ public final class CloudBackdrop {
       }
    }
 
-   private static void blitMotion(GuiGraphicsExtractor graphics, Identifier id, int width, int height, int color) {
-      graphics.blit(GuiPipeline.TEXTURED, id, 0, 0, 0.0F, 0.0F, width, height, 768, 432, 768, 432, color);
+   private static void blitMotion(GuiGraphics graphics, Identifier id, int width, int height, int color) {
+      graphics.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0.0F, 0.0F, width, height, 768, 432, 768, 432, color);
    }
 
    private static final class Layer {
@@ -280,3 +280,4 @@ public final class CloudBackdrop {
       }
    }
 }
+

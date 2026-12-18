@@ -1,11 +1,11 @@
 package de.dualhud;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 final class CloudUiCard {
     private CloudUiCard() {}
-    static void draw(GuiGraphicsExtractor g,int x,int y,int w,int h,int radius,boolean selected) {
+    static void draw(GuiGraphics g,int x,int y,int w,int h,int radius,boolean selected) {
         if(w<=0 || h<=0)return;
         HudConfig config=DualMusicHud.config();
         float r=Math.min(Math.min(w,h)/2f,Math.max(7f,radius));
@@ -34,3 +34,4 @@ final class CloudUiCard {
         }
     }
 }
+

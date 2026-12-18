@@ -1,7 +1,7 @@
 package de.dualhud;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -70,8 +70,8 @@ public final class HudSettingsScreen extends Screen {
     private void changed(Runnable action){action.run();cfg().save();}
     private void switchTab(String name){if(!tab.equals(name)){tab=name;expanded="";anim.put("openTab",new Spring(0f));}}
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g){
-        int mx=g.mouseX(), my=g.mouseY();
+    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta){
+        int mx=mouseX, my=mouseY;
         long ns=System.nanoTime();dt=Math.max(.001f,Math.min(.040f,(ns-frameNs)/1_000_000_000f));frameNs=ns;
         clickAreas.clear();sliderAreas.clear();
         pw=Math.min(710,Math.max(285,width-22));ph=Math.min(465,Math.max(255,height-22));
@@ -128,7 +128,7 @@ public final class HudSettingsScreen extends Screen {
             }
             case "Edit HUD" -> {
                 row(g,"Edit HUD position","Drag and drop","EDIT",cx,y,cw,step,mx,my,
-                    ()->minecraft.gui.setScreen(new HudDragScreen(this)));y+=step;
+                    ()->minecraft.setScreen(new HudDragScreen(this)));y+=step;
                 slider(g,"width","Mini HUD width",cfg().width,240,380," px",v->cfg().width=v,cx,y,cw,step,mx,my);y+=step;
                 slider(g,"scale","HUD scale",Math.round(cfg().scale*100f),60,250,"%",v->cfg().scale=v/100f,cx,y,cw,step,mx,my);y+=step;
                 slider(g,"corner","Corner radius",cfg().cornerRadius,6,24,"",v->cfg().cornerRadius=v,cx,y,cw,step,mx,my);y+=step;
@@ -181,11 +181,11 @@ public final class HudSettingsScreen extends Screen {
     private int dropX,dropY,dropW;
     private String[] choices(String key){return "worldLyricsMode".equals(key)?new String[]{"AROUND_YOU","SKY"}:"motionPreset".equals(key)?new String[]{"SPRING","SMOOTH","OFF"}:new String[]{"CRYSTAL","FROSTED","SOFT"};}
     
-    private void liquidControl(GuiGraphicsExtractor g,float x,float y,float w,float h,float radius,
+    private void liquidControl(GuiGraphics g,float x,float y,float w,float h,float radius,
                                boolean active,boolean hover){
         liquidControl(g,x,y,w,h,radius,active,hover,"ROW");
     }
-    private void liquidControl(GuiGraphicsExtractor g,float x,float y,float w,float h,float radius,
+    private void liquidControl(GuiGraphics g,float x,float y,float w,float h,float radius,
                                boolean active,boolean hover,String role){
         if(cfg().liquidGlass && WalksySettingsGlass.draw(g,x,y,w,h,radius,active,hover,false,role))return;
         
@@ -193,10 +193,10 @@ public final class HudSettingsScreen extends Screen {
         int bottom=active?0xA8526886:hover?0x90607790:0x792C384D;
         round(g,x,y,w,h,radius,top,bottom);
     }
-    private void liquidPill(GuiGraphicsExtractor g,float x,float y,float w,float h,boolean active,boolean hover){
+    private void liquidPill(GuiGraphics g,float x,float y,float w,float h,boolean active,boolean hover){
         liquidControl(g,x,y,w,h,h/2f,active,hover,"BUTTON");
     }
-    private void select(GuiGraphicsExtractor g,String key,String label,String chosen,int x,int y,int w,int step,int mx,int my){
+    private void select(GuiGraphics g,String key,String label,String chosen,int x,int y,int w,int step,int mx,int my){
         int rh=step-4;
         liquidControl(g,x,y,w,rh,11,false,inside(mx,my,x,y,w,rh));
         liquidPill(g,x+w-128,y+Math.max(3,(rh-24)/2),118,24,false,inside(mx,my,x,y,w,rh));
@@ -205,7 +205,7 @@ public final class HudSettingsScreen extends Screen {
         register(x,y,w,rh,()->{expanded=expanded.equals(key)?"":key;anim.put("dropdown",new Spring(0f));});
         if(expanded.equals(key)){dropX=x+Math.max(60,w-155);dropY=y+rh+3;dropW=Math.min(148,w-65);}
     }
-    private void drawDropdown(GuiGraphicsExtractor g,int mx,int my){
+    private void drawDropdown(GuiGraphics g,int mx,int my){
         float openness=spring("dropdown",1f);
         String[] arr=choices(expanded);
         int rh=30,visible=Math.max(0,Math.round(arr.length*rh*openness));
@@ -225,7 +225,7 @@ public final class HudSettingsScreen extends Screen {
             }));
         }
     }
-    private void toggle(GuiGraphicsExtractor g,String key,String title,String sub,boolean value,Runnable callback,
+    private void toggle(GuiGraphics g,String key,String title,String sub,boolean value,Runnable callback,
                         int x,int y,int w,int step,int mx,int my){
         int rh=step-4;
         liquidControl(g,x,y,w,rh,11,value,inside(mx,my,x,y,w,rh));
@@ -243,7 +243,7 @@ public final class HudSettingsScreen extends Screen {
         
         register(x,y,w,rh,()->{pulseUntil.put(key,System.nanoTime()+140_000_000L);callback.run();});
     }
-    private void slider(GuiGraphicsExtractor g,String key,String title,int value,int min,int max,String suffix,
+    private void slider(GuiGraphics g,String key,String title,int value,int min,int max,String suffix,
                         IntConsumer apply,int x,int y,int w,int step,int mx,int my){
         int rh=step-4;
         liquidControl(g,x,y,w,rh,11,false,inside(mx,my,x,y,w,rh));
@@ -264,7 +264,7 @@ public final class HudSettingsScreen extends Screen {
         text(g,val,x+w-48,y+9,12,0xFFEFF7FF,true);
         sliderAreas.add(new SliderHit(sx,y,usable,rh,min,max,apply));
     }
-    private void row(GuiGraphicsExtractor g,String title,String subtitle,String action,int x,int y,int w,int step,
+    private void row(GuiGraphics g,String title,String subtitle,String action,int x,int y,int w,int step,
                      int mx,int my,Runnable callback){
         int h=step-4;
         boolean chosen="SELECTED".equals(action);
@@ -276,7 +276,7 @@ public final class HudSettingsScreen extends Screen {
         text(g,action,x+w-12-actW,y+10,12,chosen?UiTheme.accent(cfg()):0xFFCDE8F9,true);
         register(x,y,w,h,callback);
     }
-    private void button(GuiGraphicsExtractor g,String text,int x,int y,int w,int h,int mx,int my,boolean selected,Runnable callback){
+    private void button(GuiGraphics g,String text,int x,int y,int w,int h,int mx,int my,boolean selected,Runnable callback){
         boolean hover=inside(mx,my,x,y,w,h);
         float strength=spring("button:"+text,selected?1f:0f);
         int fill=blend(hover?UiTheme.cardHover(cfg()):UiTheme.cardTop(cfg()),UiTheme.accent(cfg()),strength);
@@ -287,7 +287,7 @@ public final class HudSettingsScreen extends Screen {
         text(g,text,x+(w-textW)/2f,y+(h-13)/2f,12.5f,color,selected);
         register(x,y,w,h,callback);
     }
-    private void preview(GuiGraphicsExtractor g,int x,int y,int w,int h){
+    private void preview(GuiGraphics g,int x,int y,int w,int h){
         Minecraft mc=Minecraft.getInstance();
         MediaBridge.Track track=MediaBridge.get(cfg());
         if(track!=null)LyricsService.update(track);
@@ -327,10 +327,8 @@ public final class HudSettingsScreen extends Screen {
         }
         if (singing) {
             String line=truncate(lyric.text(),contentW);
-            float frontier=cfg().karaokeWave ?
-                (lyric.wordTimes().isEmpty()?line.length()*LyricsService.highlightFraction(lyric,ms)
-                    :LyricsService.frontierForWords(lyric,ms,line)) : 0f;
-            lyricPreview(g,line,tx,h-18,frontier,contentW,accent);
+            if(cfg().karaokeWave) WordKaraoke.draw(g,lyric,line,0,ms,tx,h-18,11,accent,false);
+            else text(g,line,tx,h-18,11,0xFFFFFFFF,false);
         } else if(track==null) {
             String demo="Music Display lyrics preview";
             float phase=(System.nanoTime()/1_000_000_000f)%5.0f;
@@ -352,7 +350,7 @@ public final class HudSettingsScreen extends Screen {
         }
         g.pose().popMatrix();
     }
-    private void lyricPreview(GuiGraphicsExtractor g,String line,int x,int y,float frontier,int maxWidth,int accent){
+    private void lyricPreview(GuiGraphics g,String line,int x,int y,float frontier,int maxWidth,int accent){
         String clipped=truncate(line,maxWidth);
         float advance=0;
         for(int i=0;i<clipped.length();i++){
@@ -373,15 +371,15 @@ public final class HudSettingsScreen extends Screen {
         while(word.length()>1&&WalksyUiBridge.width(word+"…",11,false)>max)word=word.substring(0,word.length()-1);
         return word+"…";
     }
-    private void round(GuiGraphicsExtractor g,float x,float y,float w,float h,float r,int top,int bottom){
+    private void round(GuiGraphics g,float x,float y,float w,float h,float r,int top,int bottom){
         if(w<=0||h<=0)return;
         if(WalksyUiBridge.rounded(g,x,y,w,h,r,top,bottom))return;
         g.fill((int)x,(int)y,(int)(x+w),(int)(y+h),top);
     }
     private static int blend(int a,int b,float t){return AlbumPalette.mix(a,b,Math.max(0f,Math.min(1f,t)));}
     private static boolean inside(int mx,int my,int x,int y,int w,int h){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
-    private void text(GuiGraphicsExtractor g,String s,float x,float y,float size,int color,boolean bold){
-        if(!WalksyUiBridge.text(g,s,x,y,size,color,bold))g.text(font,s,(int)x,(int)y,color,false);
+    private void text(GuiGraphics g,String s,float x,float y,float size,int color,boolean bold){
+        if(!WalksyUiBridge.text(g,s,x,y,size,color,bold))g.drawString(font,s,(int)x,(int)y,color,false);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean dbl){
         if(e.button()!=1)return super.mouseClicked(e,dbl);
@@ -402,5 +400,5 @@ public final class HudSettingsScreen extends Screen {
         if(dragging!=null){dragging.set(e.x());dragging=null;cfg().save();return true;}
         return super.mouseReleased(e);
     }
-    @Override public void onClose(){cfg().save();minecraft.gui.setScreen(parent);}
+    @Override public void onClose(){cfg().save();minecraft.setScreen(parent);}
 }

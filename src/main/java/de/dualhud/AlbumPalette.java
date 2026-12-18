@@ -301,3 +301,4 @@ public record AlbumPalette(int primary, int secondary, int accent, int tertiary,
       return Math.max(0, Math.min(255, alpha)) << 24 | color & 16777215;
    }
 }
+

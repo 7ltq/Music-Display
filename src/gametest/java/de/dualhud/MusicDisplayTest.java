@@ -85,9 +85,10 @@ public final class MusicDisplayTest implements FabricClientGameTest {
             c.runOnClient(mc -> {
                 System.out.println("MUSIC_QA live lyrics timed=" + LyricsService.hasSyncedLyrics()
                     + " plain=" + LyricsService.hasPlainLyrics());
-                mc.gui.screen().onClose();
+                mc.screen.onClose();
             });
         }
+        WordTimingTest.run(c);
         GuideTest.run(c);
         c.runOnClient(mc -> fixture("AROUND_YOU"));
         c.runOnClient(mc -> {
@@ -149,16 +150,16 @@ public final class MusicDisplayTest implements FabricClientGameTest {
         c.waitTicks(5);
         c.setScreen(() -> WalksyNativeSettings.create(null));
         c.waitTicks(20);
-        c.runOnClient(mc -> check(mc.gui.screen().getClass().getName().endsWith("WalksyLibPanelScreen"), "Native Walksy settings"));
+        c.runOnClient(mc -> check(mc.screen.getClass().getName().endsWith("WalksyLibPanelScreen"), "Native Walksy settings"));
         c.takeScreenshot("walksy");
         c.setScreen(() -> new HudDragScreen(null));
         c.waitTicks(8);
         c.takeScreenshot("edit");
-        int oldX = c.computeOnClient(mc -> DualMusicHud.hudBounds(mc.gui.screen().width, mc.gui.screen().height)[0]);
+        int oldX = c.computeOnClient(mc -> DualMusicHud.hudBounds(mc.screen.width, mc.screen.height)[0]);
         c.getInput().pressKey(InputConstants.KEY_LEFT);
         c.waitTicks(2);
         c.runOnClient(mc -> {
-            mc.gui.screen().onClose();
+            mc.screen.onClose();
             var cfg = DualMusicHud.config();
             var reloaded = new HudConfig(FabricLoader.getInstance().getConfigDir().resolve("dual-music-hud.properties"));
             check(cfg.x == oldX - 1 && reloaded.x == cfg.x && reloaded.y == cfg.y && "FREE".equals(reloaded.anchor), "HUD persistence");
@@ -167,7 +168,7 @@ public final class MusicDisplayTest implements FabricClientGameTest {
         c.waitTicks(16);
         c.takeScreenshot("expanded");
         c.runOnClient(mc -> {
-            var player = (MediaControlScreen) mc.gui.screen();
+            var player = (MediaControlScreen) mc.screen;
             Files.writeString(DIR.resolve("bridge-queue-heartbeat.txt"), "test");
             var left = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
             for (int x : new int[]{40,82,124}) {
@@ -183,13 +184,13 @@ public final class MusicDisplayTest implements FabricClientGameTest {
         });
         c.waitTicks(8);
         c.takeScreenshot("plain");
-        c.runOnClient(mc -> mc.gui.screen().onClose());
+        c.runOnClient(mc -> mc.screen.onClose());
         try (var world = c.worldBuilder().create()) {
             c.runOnClient(mc -> {
                 DualMusicHud.config().scale = 0.6F;
                 DualMusicHud.config().anchor = "BOTTOM_RIGHT";
             });
-            c.getInput().lookAt(0, -10);
+            c.runOnClient(mc -> { mc.player.setYRot(0); mc.player.setXRot(-10); });
             for (var mode : List.of("AROUND_YOU", "SKY")) {
                 c.runOnClient(mc -> fixture(mode));
                 c.waitTicks(14);
@@ -204,13 +205,13 @@ public final class MusicDisplayTest implements FabricClientGameTest {
             }
             c.getInput().pressKey(InputConstants.KEY_I);
             c.waitForScreen(MediaControlScreen.class);
-            c.runOnClient(mc -> mc.gui.screen().onClose());
+            c.runOnClient(mc -> mc.screen.onClose());
             c.waitTicks(3);
             c.getInput().pressKey(InputConstants.KEY_O);
             c.waitTicks(6);
             c.runOnClient(mc -> {
-                check(mc.gui.screen().getClass().getName().endsWith("WalksyLibPanelScreen"), "Settings shortcut " + mc.gui.screen());
-                mc.gui.screen().onClose();
+                check(mc.screen.getClass().getName().endsWith("WalksyLibPanelScreen"), "Settings shortcut " + mc.screen);
+                mc.screen.onClose();
             });
             c.waitTicks(6);
             c.runOnClient(mc -> {
@@ -231,3 +232,4 @@ public final class MusicDisplayTest implements FabricClientGameTest {
         System.out.println("MUSIC_QA PASS");
     }
 }
+

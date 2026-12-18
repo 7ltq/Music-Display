@@ -39,8 +39,8 @@ public final class FirstRunGuide {
 
     static void tick(Minecraft client) {
         if (offered || cfg().guideCompleted || cfg().guideNoticeAcknowledged) return;
-        boolean ready = client.gui.screen() instanceof TitleScreen || (client.player != null && client.level != null);
-        if (client.gui.overlay() != null || !ready) {
+        boolean ready = client.screen instanceof TitleScreen || (client.player != null && client.level != null);
+        if (client.getOverlay() != null || !ready) {
             readyTicks = 0;
             return;
         }
@@ -63,7 +63,7 @@ public final class FirstRunGuide {
         noticeFrame = System.nanoTime();
         if (!noticeSoundPlayed) {
             noticeSoundPlayed = true;
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN, 1.0f));
             DiagnosticLog.record("GUIDE_NOTICE_SOUND");
         }
     }
@@ -71,7 +71,7 @@ public final class FirstRunGuide {
     public static boolean handleNoticeButton(MouseButtonInfo button, int action, double x, double y) {
         if (button.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         var mc = Minecraft.getInstance();
-        boolean inside = notice != null && notice.isShowing() && mc.gui.overlay() == null
+        boolean inside = notice != null && notice.isShowing() && mc.getOverlay() == null
             && !mc.mouseHandler.isMouseGrabbed() && System.nanoTime() - noticeFrame < 500_000_000L
             && x >= noticeX && x <= noticeX + noticeWidth && y >= noticeY && y <= noticeY + noticeHeight;
         if (action == InputConstants.PRESS && inside) {
@@ -99,8 +99,8 @@ public final class FirstRunGuide {
         cfg().save();
         if (notice != null) notice.dismiss();
         noticePressed = false;
-        var screen = WalksyNativeSettings.create(client.gui.screen());
-        client.gui.setScreen(screen);
+        var screen = WalksyNativeSettings.create(client.screen);
+        client.setScreen(screen);
         if (!WalksyNativeSettings.selectCategory(screen, CATEGORY))
             DiagnosticLog.record("GUIDE_CATEGORY_NOT_SELECTED");
     }
@@ -120,7 +120,7 @@ public final class FirstRunGuide {
         if (notice != null) notice.dismiss();
         noticePressed = false;
         cfg().save();
-        var screen = Minecraft.getInstance().gui.screen();
+        var screen = Minecraft.getInstance().screen;
         if (screen != null) screen.onClose();
     }
 
@@ -148,12 +148,12 @@ public final class FirstRunGuide {
                         .description("More width gives the title and lyrics more space.").build());
                     rows.add(Options.ofButton("Move HUD", () -> {
                         var mc = Minecraft.getInstance();
-                        mc.gui.setScreen(new HudDragScreen(mc.gui.screen()));
+                        mc.setScreen(new HudDragScreen(mc.screen));
                     }).description("Drag the HUD or use the arrow keys. Hold Shift to move by 10 pixels. Save to return here.").build());
                 }
                 case 2 -> rows.add(Options.ofButton("Try the big HUD", () -> {
                     var mc = Minecraft.getInstance();
-                    mc.gui.setScreen(new MediaControlScreen(mc.gui.screen()));
+                    mc.setScreen(new MediaControlScreen(mc.screen));
                 }).description("Close with X to return to the guide. Change your shortcuts in Minecraft Controls.").build());
                 case 3 -> {
                     rows.add(Options.ofBoolean("Karaoke animation", () -> cfg().karaokeWave, true,
@@ -244,3 +244,4 @@ public final class FirstRunGuide {
         return result;
     }
 }
+

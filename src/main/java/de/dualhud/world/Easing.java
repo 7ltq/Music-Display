@@ -65,3 +65,4 @@ final class Easing {
       return (float)(h >>> 40) / 1.6777216E7F;
    }
 }
+

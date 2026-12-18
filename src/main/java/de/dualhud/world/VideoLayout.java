@@ -196,3 +196,4 @@ final class VideoLayout {
    record Spot(float yawOffset, float distance, float height, float twist, float roll) {
    }
 }
+

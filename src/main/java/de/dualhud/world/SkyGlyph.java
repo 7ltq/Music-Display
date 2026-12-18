@@ -20,3 +20,4 @@ public record SkyGlyph(TextRenderable renderable, Matrix4f pose, int argb, int a
       return !this.overlay || this.occluded;
    }
 }
+

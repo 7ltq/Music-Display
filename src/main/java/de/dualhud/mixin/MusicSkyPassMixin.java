@@ -10,7 +10,7 @@ import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.resource.ResourceHandle;
 import de.dualhud.world.MusicWorldLyricsRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.state.LevelRenderState;
 import net.minecraft.client.renderer.LevelTargetBundle;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,7 +26,7 @@ public abstract class MusicSkyPassMixin {
    @Shadow @Final private LevelRenderState levelRenderState;
 
    @WrapOperation(
-      method = "render",
+      method = "renderLevel",
       at = @At(
          value = "INVOKE",
          target = "Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;execute(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder$Inspector;)V"
@@ -43,3 +43,4 @@ public abstract class MusicSkyPassMixin {
       original.call(frame, allocator, inspector);
    }
 }
+

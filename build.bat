@@ -1,13 +1,13 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Music Display - Minecraft 26.4 Build
-set "LOG=%CD%\build-26.4.log"
+title Music Display - Minecraft 1.21.11 Build
+set "LOG=%CD%\build-1.21.11.log"
 set "LOG_PATH=%LOG%"
 set "TOOLS=%USERPROFILE%\.dualmusichud-tools"
 set "GRADLE=%TOOLS%\gradle-9.8.2\bin\gradle.bat"
 echo =======================================
-echo Music Display - Minecraft 26.4
+echo Music Display - Minecraft 1.21.11
 echo =======================================
 echo.
 set "JDK25_HOME="
@@ -73,7 +73,7 @@ if not exist "%CD%\WindowsMediaBridge\bin\Release\net8.0-windows10.0.19041.0\win
   echo [FEHLER] WindowsMediaBridge.exe wurde nicht erstellt.
   goto :bad
 )
-echo [INFO] WalksyLib und Fabric API fuer Minecraft 26.4 werden benoetigt.
+echo [INFO] WalksyLib und Fabric API fuer Minecraft 1.21.11 werden benoetigt.
 echo [INFO] Starte Fabric Build. Log: %LOG%
 call "%GRADLE%" --no-daemon clean build --stacktrace > "%LOG%" 2>&1
 if errorlevel 1 (
@@ -93,7 +93,7 @@ for %%F in ("build\libs\*.jar") do (
   if errorlevel 1 set "SOURCE_JAR=%%~fF"
 )
 if not defined SOURCE_JAR (
-  echo [FEHLER] Keine nutzbare Mod-JAR gefunden. Bitte build-26.4.log pruefen.
+  echo [FEHLER] Keine nutzbare Mod-JAR gefunden. Bitte build-1.21.11.log pruefen.
   goto :bad
 )
 copy /y "%SOURCE_JAR%" "build\libs\Musicdisplay.jar" >nul
@@ -104,6 +104,6 @@ pause
 exit /b 0
 :bad
 echo.
-echo [HINWEIS] Bitte build-26.4.log kontrollieren.
+echo [HINWEIS] Bitte build-1.21.11.log kontrollieren.
 pause
 exit /b 1

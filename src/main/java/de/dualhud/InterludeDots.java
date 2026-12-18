@@ -1,6 +1,6 @@
 package de.dualhud;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 /** Shared instrumental indicator, with a single countdown to the next vocal line. */
 final class InterludeDots {
@@ -45,7 +45,7 @@ final class InterludeDots {
         return new long[]{start, Math.max(start + 1, end)};
     }
 
-    static void draw(GuiGraphicsExtractor graphics, float x, float y, float diameter, long position) {
+    static void draw(GuiGraphics graphics, float x, float y, float diameter, long position) {
         var track = MediaBridge.get(DualMusicHud.config());
         if (track == null) return;
         long[] interval = interval(position, track.durationMs());
@@ -72,3 +72,4 @@ final class InterludeDots {
         }
     }
 }
+

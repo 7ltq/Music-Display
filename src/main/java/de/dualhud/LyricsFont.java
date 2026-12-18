@@ -2,7 +2,7 @@ package de.dualhud;
 
 import java.lang.Character.UnicodeScript;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.FontDescription.Resource;
@@ -40,7 +40,8 @@ final class LyricsFont {
       return font.width(styled(value));
    }
 
-   static void draw(GuiGraphicsExtractor graphics, Font font, String value, float x, float y, int color) {
-      graphics.text(font, styled(value), Math.round(x), Math.round(y), color, false);
+   static void draw(GuiGraphics graphics, Font font, String value, float x, float y, int color) {
+      graphics.drawString(font, styled(value), Math.round(x), Math.round(y), color, false);
    }
 }
+

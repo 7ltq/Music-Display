@@ -19,3 +19,4 @@ abstract class SetupGuidePageMixin {
         if (FirstRunGuide.handleGuidePageStep(option, delta)) info.cancel();
     }
 }
+

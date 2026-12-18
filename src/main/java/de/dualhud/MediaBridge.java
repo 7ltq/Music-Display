@@ -101,3 +101,4 @@ public final class MediaBridge {
     private static String str(JsonObject o,String key,String fallback){try{return o.has(key)&&!o.get(key).isJsonNull()?o.get(key).getAsString():fallback;}catch(Exception e){return fallback;}}
     private static long number(JsonObject o,String key){try{return Math.max(0,o.get(key).getAsLong());}catch(Exception e){return 0;}}
 }
+

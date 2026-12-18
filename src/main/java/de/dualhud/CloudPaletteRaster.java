@@ -181,3 +181,4 @@ public final class CloudPaletteRaster {
       return Math.min(255, Math.max(0, value));
    }
 }
+

@@ -3,10 +3,10 @@ package de.dualhud;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -63,8 +63,8 @@ public final class MediaControlScreen extends Screen {
    }
 
    @Override
-   public void extractRenderState(GuiGraphicsExtractor ctx) {
-      int mouseX = ctx.mouseX(), mouseY = ctx.mouseY();
+   public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+      
       Minecraft mc = Minecraft.getInstance();
       MediaBridge.Track track = MediaBridge.get(DualMusicHud.config());
       if (track != null) {
@@ -173,14 +173,11 @@ public final class MediaControlScreen extends Screen {
                yy = lyricY + instrumentalRow++ * lyricStep;
             }
             if (i == 0 && lyricTime >= entry.startMs()) {
-               float frontier = entry.wordTimes().isEmpty()
-                  ? shown.length()
-                     * (float)Math.max(
-                        0.0, Math.min(1.0, (double)(lyricTime - entry.startMs()) / Math.max(1L, LyricsService.vocalEndMs(entry) - entry.startMs()))
-                     )
-                  : LyricsService.frontierForWords(entry, lyricTime, shown);
                if (DualMusicHud.config().karaokeWave) {
-                  this.drawKaraokeLine(ctx, shown, lyricX, yy, pal.accent(), scale, frontier);
+                  ctx.pose().pushMatrix();
+                  try {ctx.pose().translate(lyricX,yy).scale(scale,scale);
+                     WordKaraoke.draw(ctx,entry,shown,0,lyricTime,0,0,12.5f,pal.accent(),true);
+                  } finally {ctx.pose().popMatrix();}
                } else {
                   this.info(ctx, shown, lyricX, yy, -330241, true);
                }
@@ -215,7 +212,7 @@ public final class MediaControlScreen extends Screen {
       this.drawCloseButton(ctx, this.width - 35, 8, 27, 27, mouseX, mouseY);
    }
 
-   private void drawPlainLyrics(GuiGraphicsExtractor g, int x, int y, int w, int availableHeight, int accent) {
+   private void drawPlainLyrics(GuiGraphics g, int x, int y, int w, int availableHeight, int accent) {
       int step = 17;
       int count = Math.max(2, Math.min(18, (availableHeight - 32) / step));
       List<String> source = LyricsService.plainLines();
@@ -265,7 +262,7 @@ public final class MediaControlScreen extends Screen {
       }
    }
 
-   private void drawCloseButton(GuiGraphicsExtractor g, int x, int y, int w, int h, int mx, int my) {
+   private void drawCloseButton(GuiGraphics g, int x, int y, int w, int h, int mx, int my) {
       boolean hovered = mx >= x && mx < x + w && my >= y && my < y + h;
       int surface = hovered ? UiTheme.accent(DualMusicHud.config()) : 2020045698;
       this.round(g, x, y, w, h, h / 2.0F, surface);
@@ -273,21 +270,21 @@ public final class MediaControlScreen extends Screen {
       this.blitIcon(g, ICON_CLOSE, x + (w - 12) / 2, y + (h - 12) / 2, 12, c);
    }
 
-   private void blitIcon(GuiGraphicsExtractor g, Identifier id, int x, int y, int size, int color) {
-      g.blit(GuiPipeline.TEXTURED, id, x, y, 0.0F, 0.0F, size, size, 64, 64, 64, 64, color);
+   private void blitIcon(GuiGraphics g, Identifier id, int x, int y, int size, int color) {
+      g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0.0F, 0.0F, size, size, 64, 64, 64, 64, color);
    }
 
-   private void round(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int color) {
+   private void round(GuiGraphics g, float x, float y, float w, float h, float radius, int color) {
       if (!WalksyUiBridge.rounded(g, x, y, w, h, radius, color, color)) {
          g.fill((int)x, (int)y, (int)(x + w), (int)(y + h), color);
       }
    }
 
-   private void text(GuiGraphicsExtractor g, String value, int x, int y, float size, int color, boolean bold) {
+   private void text(GuiGraphics g, String value, int x, int y, float size, int color, boolean bold) {
       if (LyricsFont.needsMinecraft(value)) {
          LyricsFont.draw(g, this.font, value, x, y, color);
       } else if (!WalksyUiBridge.text(g, value, x, y, size, color, bold)) {
-         g.text(this.font, value, x, y, color, false);
+         g.drawString(this.font, value, x, y, color, false);
       }
    }
 
@@ -374,17 +371,17 @@ public final class MediaControlScreen extends Screen {
       }
    }
 
-   private void info(GuiGraphicsExtractor g, String s, int x, int y, int color, boolean bold) {
+   private void info(GuiGraphics g, String s, int x, int y, int color, boolean bold) {
       if (LyricsFont.needsMinecraft(s)) {
          LyricsFont.draw(g, this.font, s, x, y, color);
       } else {
          if (!WalksyUiBridge.text(g, s, x, y, 14.0F, color, bold)) {
-            g.text(this.font, s, x, y, color, false);
+            g.drawString(this.font, s, x, y, color, false);
          }
       }
    }
 
-   private void control(GuiGraphicsExtractor g, int x, int y, int w, int h, Identifier icon, int mx, int my) {
+   private void control(GuiGraphics g, int x, int y, int w, int h, Identifier icon, int mx, int my) {
       boolean hovered = this.inside(mx, my, x, y, w, h);
       int surface = hovered ? UiTheme.accent(DualMusicHud.config()) : 2020045698;
       this.round(g, x, y, w, h, h / 2.0F, surface);
@@ -392,7 +389,7 @@ public final class MediaControlScreen extends Screen {
       this.blitIcon(g, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, iconSize, hovered ? -15196116 : -789510);
    }
 
-   private void drawKaraokeLine(GuiGraphicsExtractor ctx, String line, int x, int y, int accent, float scale, float frontier) {
+   private void drawKaraokeLine(GuiGraphics ctx, String line, int x, int y, int accent, float scale, float frontier) {
       ctx.pose().pushMatrix();
       ctx.pose().translate(x, y);
       ctx.pose().scale(scale, scale);
@@ -430,7 +427,7 @@ public final class MediaControlScreen extends Screen {
             ctx.pose().pushMatrix();
             ctx.pose().translate(cursor, -0.28F * bump);
             if (!smooth || LyricsFont.needsMinecraft(glyph) || !WalksyUiBridge.text(ctx, glyph, 0.0F, 0.0F, 12.5F, color, true)) {
-               ctx.text(this.font, glyph, 0, 0, color, false);
+               ctx.drawString(this.font, glyph, 0, 0, color, false);
             }
 
             ctx.pose().popMatrix();
@@ -461,6 +458,6 @@ public final class MediaControlScreen extends Screen {
 
    @Override
    public void onClose() {
-      this.minecraft.gui.setScreen(this.parent);
+      this.minecraft.setScreen(this.parent);
    }
 }

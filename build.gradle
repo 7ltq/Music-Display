@@ -1,4 +1,4 @@
-plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
+plugins { id 'net.fabricmc.fabric-loom-remap' version '1.19.7' }
 version = project.mod_version
 group = 'de.dualhud'
 repositories {
@@ -8,11 +8,12 @@ repositories {
     maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
 }
 dependencies {
+    mappings loom.officialMojangMappings()
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    compileOnly "com.terraformersmc:modmenu:22.0.0-rc.1"
-    implementation "maven.modrinth:walksylib:YTq4eCYX" // 2.0.10+26.4
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    modCompileOnly "com.terraformersmc:modmenu:17.0.0"
+    modImplementation "maven.modrinth:walksylib:EsSAFTwv" // 2.0.10+26.4
     implementation 'net.java.dev.jna:jna:5.17.0'
     include 'net.java.dev.jna:jna:5.17.0'
     implementation 'net.java.dev.jna:jna-platform:5.17.0'
@@ -22,7 +23,7 @@ processResources {
     inputs.property 'version',project.version
     filesMatching('fabric.mod.json') { expand 'version':project.version }
 }
-tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(25); withSourcesJar() }
 
 tasks.named('processResources') {
@@ -46,19 +47,23 @@ if (project.hasProperty("qa")) {
         modId = 'musicdisplay_test'
         enableClientGameTests = true
     }
+
     if (project.hasProperty("qaJar")) {
         // Load the packaged client instead of Gradle's loose classes and resources.
         sourceSets.main.java.setSrcDirs([])
         sourceSets.main.resources.setSrcDirs([])
         tasks.named('processResources') { enabled = false }
-        dependencies { gametestImplementation files(project.property("qaJar")) }
+        dependencies {
+    modGametestImplementation files(project.property("qaJar")) }
     }
     if (project.hasProperty("qaMenu")) {
-        dependencies { gametestRuntimeOnly "com.terraformersmc:modmenu:22.0.0-rc.1" }
+        dependencies {
+    modGametestRuntimeOnly "com.terraformersmc:modmenu:17.0.0" }
     }
     loom.runs.clientGameTest {
         environmentVariable 'APPDATA', file('build/run/clientGameTest/isolated-media').absolutePath
         property 'dualmusichud.snapshot', 'true'
+        property 'dualmusichud.wordLive', (project.findProperty('qaWordLive') ?: 'false')
         property 'dualmusichud.live', (project.findProperty('qaLive') ?: 'false')
         property 'dualmusichud.qaNoticeHold', (project.findProperty('qaNoticeHold') ?: 'false')
 
@@ -86,7 +91,19 @@ if (project.hasProperty('qaVisual')) {
         runDir('build/run/guide-visual')
         environmentVariable 'APPDATA', file('build/run/guide-visual/isolated-media').absolutePath
         property 'dualmusichud.snapshot', 'true'
+        property 'dualmusichud.wordLive', (project.findProperty('qaWordLive') ?: 'false')
         property 'dualmusichud.live', 'false'
         programArgs '--graphicsBackend', 'opengl'
     }
 }
+
+
+
+
+
+
+
+
+
+// Keep the published artifact name consistent with the Windows build workflow.
+tasks.named("remapJar") { archiveFileName = "Musicdisplay.jar" }

@@ -66,7 +66,6 @@ public final class TintingVertexConsumer implements VertexConsumer {
       return this;
    }
 
-   @Override
    public VertexConsumer setUv3(float u, float v) {
       return this;
    }
@@ -77,7 +76,6 @@ public final class TintingVertexConsumer implements VertexConsumer {
       return this;
    }
 
-   @Override
    public VertexConsumer setLineWidth(float width) {
       this.delegate.setLineWidth(width);
       return this;
@@ -87,3 +85,5 @@ public final class TintingVertexConsumer implements VertexConsumer {
       return Math.max(0, Math.min(255, Math.round(value)));
    }
 }
+
+

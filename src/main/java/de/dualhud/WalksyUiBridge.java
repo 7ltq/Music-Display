@@ -2,8 +2,8 @@ package de.dualhud;
 
 import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 final class WalksyUiBridge {
@@ -36,7 +36,7 @@ final class WalksyUiBridge {
                   Class<?> context = Class.forName("main.walksy.lib.core.render.GuiContext");
                   Class<?> fonts = Class.forName("main.walksy.lib.core.render.font.Fonts");
                   Class<?> face = Class.forName("main.walksy.lib.core.render.font.msdf.MsdfFont");
-                  graphicsFactory = context.getMethod("graphics", GuiGraphicsExtractor.class);
+                  graphicsFactory = context.getMethod("graphics", GuiGraphics.class);
                   roundedGradient = gfx.getMethod(
                      "fillRoundedGradient", float.class, float.class, float.class, float.class, int.class, int.class, int.class, int.class, float.class
                   );
@@ -73,7 +73,7 @@ final class WalksyUiBridge {
       }
    }
 
-   static boolean rounded(GuiGraphicsExtractor g, float x, float y, float w, float h, float rad, int top, int bottom) {
+   static boolean rounded(GuiGraphics g, float x, float y, float w, float h, float rad, int top, int bottom) {
       init();
       if (ready && !(w <= 0.0F) && !(h <= 0.0F)) {
          try {
@@ -90,7 +90,7 @@ final class WalksyUiBridge {
    }
 
    static boolean blitRoundedScrollingCard(
-      GuiGraphicsExtractor g, Identifier texture, float u, float v, int width, int height, int textureWidth, int textureHeight, float radius, int tint
+      GuiGraphics g, Identifier texture, float u, float v, int width, int height, int textureWidth, int textureHeight, float radius, int tint
    ) {
       init();
       if (ready && width > 0 && height > 0) {
@@ -107,7 +107,7 @@ final class WalksyUiBridge {
       }
    }
 
-   static boolean blitRoundedCard(GuiGraphicsExtractor g, Identifier texture, int width, int height, float radius) {
+   static boolean blitRoundedCard(GuiGraphics g, Identifier texture, int width, int height, float radius) {
       init();
       if (ready && width > 0 && height > 0) {
          try {
@@ -123,7 +123,7 @@ final class WalksyUiBridge {
       }
    }
 
-   static boolean blitRounded(GuiGraphicsExtractor g, Identifier texture, int x, int y, int size, int imageW, int imageH, float radius) {
+   static boolean blitRounded(GuiGraphics g, Identifier texture, int x, int y, int size, int imageW, int imageH, float radius) {
       init();
       if (!ready) {
          return false;
@@ -139,7 +139,7 @@ final class WalksyUiBridge {
       }
    }
 
-   static boolean text(GuiGraphicsExtractor g, String content, float x, float y, float size, int color, boolean bold) {
+   static boolean text(GuiGraphics g, String content, float x, float y, float size, int color, boolean bold) {
       init();
       if (ready && content != null && !content.isEmpty()) {
          try {
@@ -169,7 +169,7 @@ final class WalksyUiBridge {
       }
    }
 
-   static boolean playerFace(GuiGraphicsExtractor g, int x, int y, int size) {
+   static boolean playerFace(GuiGraphics g, int x, int y, int size) {
       try {
          Minecraft mc = Minecraft.getInstance();
          if (mc.player == null) {
@@ -223,8 +223,8 @@ final class WalksyUiBridge {
          }
 
          if (textureObj instanceof Identifier tex) {
-            g.blit(GuiPipeline.TEXTURED, tex, x, y, 8.0F, 8.0F, size, size, 64, 64, 64, 64);
-            g.blit(GuiPipeline.TEXTURED, tex, x, y, 40.0F, 8.0F, size, size, 64, 64, 64, 64);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 8.0F, 8.0F, size, size, 64, 64, 64, 64);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 40.0F, 8.0F, size, size, 64, 64, 64, 64);
             return true;
          } else {
             return false;
@@ -242,3 +242,4 @@ final class WalksyUiBridge {
       }
    }
 }
+

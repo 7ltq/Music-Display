@@ -27,3 +27,4 @@ public final class DiagnosticLog {
         } catch (Exception ignored) {}
     }
 }
+

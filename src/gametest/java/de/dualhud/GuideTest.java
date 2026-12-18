@@ -33,8 +33,8 @@ final class GuideTest {
     }
     private static void reveal(ClientGameTestContext c,String name) throws Exception {
         c.runOnClient(mc -> {
-            var target=row(mc.gui.screen(),name);
-            for(var child:mc.gui.screen().children()) if(child instanceof ScrollPanel scroll && scroll.children().contains(target))
+            var target=row(mc.screen,name);
+            for(var child:mc.screen.children()) if(child instanceof ScrollPanel scroll && scroll.children().contains(target))
                 scroll.scrollTo(scroll.scrollOffset()+target.getY()-scroll.getY()-12);
         });
         c.waitTicks(4);
@@ -42,7 +42,7 @@ final class GuideTest {
     private static void press(ClientGameTestContext c,String name) throws Exception {
         reveal(c,name);
         c.runOnClient(mc -> {
-            var widget=row(mc.gui.screen(),name);
+            var widget=row(mc.screen,name);
             var event=click(widget.getX()+widget.getWidth()*.65,widget.getY()+3);
             check(widget.mouseClicked(event,false),"Button press " + name);
             widget.mouseReleased(event);
@@ -51,11 +51,11 @@ final class GuideTest {
     }
     private static void next(ClientGameTestContext c,int expected) throws Exception {
         c.runOnClient(mc -> {
-            for(var child:mc.gui.screen().children()) if(child instanceof ScrollPanel scroll && scroll.children().stream().anyMatch(OptionPageWidget.class::isInstance)) scroll.scrollTo(0);
+            for(var child:mc.screen.children()) if(child instanceof ScrollPanel scroll && scroll.children().stream().anyMatch(OptionPageWidget.class::isInstance)) scroll.scrollTo(0);
         });
         c.waitTicks(4);
         c.runOnClient(mc -> {
-            var widget=rows(mc.gui.screen()).stream().filter(OptionPageWidget.class::isInstance).map(OptionPageWidget.class::cast).findFirst().orElseThrow();
+            var widget=rows(mc.screen).stream().filter(OptionPageWidget.class::isInstance).map(OptionPageWidget.class::cast).findFirst().orElseThrow();
             var arrow=OptionPageWidget.class.getDeclaredField("nextButton"); arrow.setAccessible(true);
             var button=(AbstractWidget)arrow.get(widget);
             var event=click(button.getX()+button.getWidth()/2.0,button.getY()+button.getHeight()/2.0);
@@ -72,12 +72,12 @@ final class GuideTest {
             main.walksy.lib.core.WalksyLib.getInstance().getAppearancePage().config().options()
                 .filter(option -> option.getName().equals("Corner")).findFirst().orElseThrow()
                 .setValue(main.walksy.lib.core.toast.ToastCorner.TOP_LEFT);
-            mc.gui.setScreen(new TitleScreen());
+            mc.setScreen(new TitleScreen());
         });
         c.waitFor(mc -> main.walksy.lib.core.WalksyLib.getInstance().getToastManager().isShowing(FirstRunGuide.NOTICE_ID),100);
         c.waitTicks(130);
         c.runOnClient(mc -> {
-            check(mc.gui.screen() instanceof TitleScreen,"Guide interrupted the title screen");
+            check(mc.screen instanceof TitleScreen,"Guide interrupted the title screen");
             check(main.walksy.lib.core.WalksyLib.getInstance().getToastManager().isShowing(FirstRunGuide.NOTICE_ID),"Sticky notification expired");
             var sound=FirstRunGuide.class.getDeclaredField("noticeSoundPlayed"); sound.setAccessible(true);
             check(sound.getBoolean(null),"Notification sound was not requested");
@@ -97,13 +97,13 @@ final class GuideTest {
             xpos.setDouble(mc.mouseHandler,(x.getFloat(null)+w.getFloat(null)/2)*mc.getWindow().getWidth()/mc.getWindow().getGuiScaledWidth());
             ypos.setDouble(mc.mouseHandler,(y.getFloat(null)+h.getFloat(null)/2)*mc.getWindow().getHeight()/mc.getWindow().getGuiScaledHeight());
             var button=new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0);
-            mc.mouseHandler.onButton(mc.getWindow().handle(),button,InputConstants.PRESS);
-            mc.mouseHandler.onButton(mc.getWindow().handle(),button,InputConstants.RELEASE);
+            var onButtonPRESS=mc.mouseHandler.getClass().getDeclaredMethod("onButton",long.class,MouseButtonInfo.class,int.class); onButtonPRESS.setAccessible(true); onButtonPRESS.invoke(mc.mouseHandler,mc.getWindow().handle(),button,InputConstants.PRESS);
+            var onButtonRELEASE=mc.mouseHandler.getClass().getDeclaredMethod("onButton",long.class,MouseButtonInfo.class,int.class); onButtonRELEASE.setAccessible(true); onButtonRELEASE.invoke(mc.mouseHandler,mc.getWindow().handle(),button,InputConstants.RELEASE);
         });
-        c.waitFor(mc -> mc.gui.screen()!=null && mc.gui.screen().getClass().getName().endsWith("WalksyLibPanelScreen"),100);
+        c.waitFor(mc -> mc.screen!=null && mc.screen.getClass().getName().endsWith("WalksyLibPanelScreen"),100);
         c.waitTicks(12);
         c.runOnClient(mc -> check(DualMusicHud.config().guideNoticeAcknowledged,"Notification click not remembered"));
-        c.runOnClient(mc -> check(rows(mc.gui.screen()).stream().anyMatch(OptionPageWidget.class::isInstance),"First-run guide did not select native pages"));
+        c.runOnClient(mc -> check(rows(mc.screen).stream().anyMatch(OptionPageWidget.class::isInstance),"First-run guide did not select native pages"));
         c.takeScreenshot("guide-1-welcome");
         c.runOnClient(mc -> main.walksy.lib.core.WalksyLib.getInstance().getAppearancePage().setAccent(new main.walksy.lib.api.config.value.WLColor(236,85,155)));
         c.waitTicks(4); c.takeScreenshot("guide-theme-pink");
@@ -120,7 +120,7 @@ final class GuideTest {
         next(c,1); c.takeScreenshot("guide-2-scale");
         reveal(c,"HUD scale (%)");
         c.runOnClient(mc -> {
-            var widget=row(mc.gui.screen(),"HUD scale (%)");
+            var widget=row(mc.screen,"HUD scale (%)");
             var field=widget.getClass().getDeclaredField("slider"); field.setAccessible(true); var slider=field.get(widget);
             var x0=slider.getClass().getDeclaredField("x0"); x0.setAccessible(true);
             var x1=slider.getClass().getDeclaredField("x1"); x1.setAccessible(true);
@@ -131,15 +131,15 @@ final class GuideTest {
             check(DualMusicHud.config().scale>.9f,"Scale slider did not change HUD");
         });
         press(c,"Move HUD");
-        c.runOnClient(mc -> { check(mc.gui.screen() instanceof HudDragScreen,"Position editor"); mc.gui.screen().onClose(); });
+        c.runOnClient(mc -> { check(mc.screen instanceof HudDragScreen,"Position editor"); mc.screen.onClose(); });
         c.waitTicks(5);
         c.runOnClient(mc -> check(DualMusicHud.config().guideStep==1,"Position editor lost guide page"));
         next(c,2); c.takeScreenshot("guide-3-player");
         press(c,"Try the big HUD");
-        c.runOnClient(mc -> { check(mc.gui.screen() instanceof MediaControlScreen,"Big player"); mc.gui.screen().onClose(); });
+        c.runOnClient(mc -> { check(mc.screen instanceof MediaControlScreen,"Big player"); mc.screen.onClose(); });
         c.waitTicks(4);
         next(c,3); c.takeScreenshot("guide-4-lyrics");
-        c.runOnClient(mc -> mc.gui.screen().onClose());
+        c.runOnClient(mc -> mc.screen.onClose());
         c.runOnClient(mc -> FirstRunGuide.open(false));
         c.waitTicks(6);
         c.runOnClient(mc -> check(DualMusicHud.config().guideStep==3,"Guide resume"));
@@ -149,14 +149,14 @@ final class GuideTest {
         c.runOnClient(mc -> {
             var cfg=new HudConfig(FabricLoader.getInstance().getConfigDir().resolve("dual-music-hud.properties"));
             check(cfg.guideCompleted && cfg.guideStep==4 && cfg.scale==DualMusicHud.config().scale,"Guide persistence");
-            mc.gui.setScreen(new TitleScreen());
+            mc.setScreen(new TitleScreen());
         });
         c.waitTicks(25);
-        c.runOnClient(mc -> check(mc.gui.screen() instanceof TitleScreen,"Completed guide reopened"));
-        c.runOnClient(mc -> mc.gui.setScreen(WalksyNativeSettings.create(mc.gui.screen())));
+        c.runOnClient(mc -> check(mc.screen instanceof TitleScreen,"Completed guide reopened"));
+        c.runOnClient(mc -> mc.setScreen(WalksyNativeSettings.create(mc.screen)));
         c.waitTicks(8);
         c.runOnClient(mc -> {
-            var button=mc.gui.screen().children().stream().filter(main.walksy.lib.core.gui.widget.WLButton.class::isInstance)
+            var button=mc.screen.children().stream().filter(main.walksy.lib.core.gui.widget.WLButton.class::isInstance)
                 .map(main.walksy.lib.core.gui.widget.WLButton.class::cast).filter(b -> b.getLabel().equals("Replay tutorial")).findFirst().orElseThrow();
             var event=click(button.getX()+button.getWidth()/2.0,button.getY()+button.getHeight()/2.0);
             button.mouseClicked(event,false); button.mouseReleased(event);

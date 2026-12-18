@@ -2,7 +2,7 @@ package de.dualhud;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -20,8 +20,8 @@ public final class HudDragScreen extends Screen {
         int[] bounds=DualMusicHud.hudBounds(width,height);
         x=bounds[0];y=bounds[1];
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor ctx){
-        int mouseX=ctx.mouseX(), mouseY=ctx.mouseY();
+    @Override public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta){
+        
         DualMusicHud.drawEditorHud(ctx,Minecraft.getInstance(),x,y);
         {
             int cx=width/2, row=buttonRow();
@@ -32,7 +32,7 @@ public final class HudDragScreen extends Screen {
             editorButton(ctx,width/2-75,row+28,150,20,"SAVE POSITION",mouseX,mouseY);
         }
         if(!WalksyUiBridge.text(ctx,"Drag the HUD or use arrow keys  |  Shift = 10px",12,12,12f,0xFFFFFFFF,false))
-            ctx.text(font,"Drag or use arrow keys (Shift = 10 px), then save",12,12,0xFFFFFFFF,false);
+            ctx.drawString(font,"Drag or use arrow keys (Shift = 10 px), then save",12,12,0xFFFFFFFF,false);
         int[] size=DualMusicHud.hudBounds(width,height);
         int w=size[2], h=size[3];
         ctx.fill(x,y,x+w,y+1,0xA4FFFFFF);
@@ -45,14 +45,14 @@ public final class HudDragScreen extends Screen {
         boolean overlaps = x < width/2+100 && x+bounds[2] > width/2-100 && y+bounds[3] > height-64;
         return overlaps && y >= 86 ? 30 : height-59;
     }
-    private void editorButton(GuiGraphicsExtractor g,int x,int y,int w,int h,String text,int mx,int my){
+    private void editorButton(GuiGraphics g,int x,int y,int w,int h,String text,int mx,int my){
         boolean hover=mx>=x&&mx<x+w&&my>=y&&my<y+h;
         int fill=hover?0xD8E5EEFA:0xA0414F63;
         if(!WalksyUiBridge.rounded(g,x,y,w,h,10,fill,fill))g.fill(x,y,x+w,y+h,fill);
         float tw=WalksyUiBridge.width(text,10f,false);
         int xx=x+Math.round((w-(tw>=0?tw:font.width(text)))/2);
         int color=hover?0xFF172231:0xFFF5F8FF;
-        if(!WalksyUiBridge.text(g,text,xx,y+5,10f,color,false))g.text(font,text,xx,y+6,color,false);
+        if(!WalksyUiBridge.text(g,text,xx,y+5,10f,color,false))g.drawString(font,text,xx,y+6,color,false);
     }
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick){
         int[] bounds=DualMusicHud.hudBounds(width,height);
@@ -102,5 +102,6 @@ public final class HudDragScreen extends Screen {
     }
     private void nudge(int dx,int dy){int[] sz=DualMusicHud.hudBounds(width,height);x=Math.max(0,Math.min(Math.max(0,width-sz[2]),x+dx));y=Math.max(0,Math.min(Math.max(0,height-sz[3]),y+dy));persist();}
     private void persist(){HudConfig c=DualMusicHud.config();c.anchor="FREE";c.x=x;c.y=y;c.save();}
-    @Override public void onClose(){persist();minecraft.gui.setScreen(parent);}
+    @Override public void onClose(){persist();minecraft.setScreen(parent);}
 }
+

@@ -6,7 +6,7 @@ import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -18,11 +18,11 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping.Category;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 public final class DualMusicHud implements ClientModInitializer {
@@ -52,7 +52,7 @@ public final class DualMusicHud implements ClientModInitializer {
    static String settingsKeyName() { return settingsKey.getTranslatedKeyMessage().getString(); }
    static String controlsKeyName() { return controlsKey.getTranslatedKeyMessage().getString(); }
 
-   public static boolean matchesShortcut(InputConstants.Key key) {
+   public static boolean matchesShortcut(net.minecraft.client.input.KeyEvent key) {
       return (settingsKey != null && settingsKey.matches(key)) || (controlsKey != null && controlsKey.matches(key));
    }
 
@@ -62,8 +62,8 @@ public final class DualMusicHud implements ClientModInitializer {
       DiagnosticLog.record("MOD_STARTED gameDir=" + FabricLoader.getInstance().getGameDir() + " configDir=" + FabricLoader.getInstance().getConfigDir());
       BridgeSupervisor.start();
       Category cat = Category.register(Identifier.fromNamespaceAndPath("dualmusichud", "music_hud"));
-      settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.settings", Type.KEYBOARD, InputConstants.KEY_O, cat));
-      controlsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.dualmusichud.controls", Type.KEYBOARD, InputConstants.KEY_I, cat));
+      settingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.dualmusichud.settings", Type.KEYSYM, InputConstants.KEY_O, cat));
+      controlsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.dualmusichud.controls", Type.KEYSYM, InputConstants.KEY_I, cat));
       ScreenEvents.BEFORE_INIT
          .register(
             (BeforeInit)(mc, screen, sw, sh) -> {
@@ -79,28 +79,28 @@ public final class DualMusicHud implements ClientModInitializer {
          );
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)mc -> {
          FirstRunGuide.tick(mc);
-         if (!(mc.gui.screen() instanceof ChatScreen)) {
+         if (!(mc.screen instanceof ChatScreen)) {
             miniSeekDragging = false;
          }
 
          while (settingsKey.consumeClick()) {
-            mc.gui.setScreen(WalksyNativeSettings.create(mc.gui.screen()));
+            mc.setScreen(WalksyNativeSettings.create(mc.screen));
          }
 
          while (controlsKey.consumeClick()) {
-            if (mc.gui.screen() instanceof MediaControlScreen) {
-               mc.gui.setScreen(null);
+            if (mc.screen instanceof MediaControlScreen) {
+               mc.setScreen(null);
             } else {
-               mc.gui.setScreen(new MediaControlScreen(mc.gui.screen()));
+               mc.setScreen(new MediaControlScreen(mc.screen));
             }
          }
       });
-      HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dualmusichud", "music"), DualMusicHud::render);
+      HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("dualmusichud", "music"), (graphics, delta) -> render(graphics));
    }
 
-   private static void render(GuiGraphicsExtractor ctx) {
+   private static void render(GuiGraphics ctx) {
       if (config != null && config.visible) {
-         Screen openScreen = Minecraft.getInstance().gui.screen();
+         Screen openScreen = Minecraft.getInstance().screen;
          if (!(openScreen instanceof HudSettingsScreen)
             && (openScreen == null || !openScreen.getClass().getName().equals("main.walksy.lib.core.gui.WalksyLibPanelScreen"))
             && !(openScreen instanceof HudDragScreen)
@@ -114,7 +114,7 @@ public final class DualMusicHud implements ClientModInitializer {
       }
    }
 
-   static void drawPreview(GuiGraphicsExtractor ctx, Minecraft mc, int x, int y) {
+   static void drawPreview(GuiGraphics ctx, Minecraft mc, int x, int y) {
       renderCard(ctx, mc, x, y, true);
    }
 
@@ -134,7 +134,7 @@ public final class DualMusicHud implements ClientModInitializer {
       return new int[]{Math.max(0, Math.min(x, Math.max(0, guiWidth - w))), Math.max(0, Math.min(y, Math.max(0, guiHeight - h))), w, h};
    }
 
-   static void drawEditorHud(GuiGraphicsExtractor ctx, Minecraft mc, int x, int y) {
+   static void drawEditorHud(GuiGraphics ctx, Minecraft mc, int x, int y) {
       renderCard(ctx, mc, x, y, true);
    }
 
@@ -245,7 +245,7 @@ public final class DualMusicHud implements ClientModInitializer {
       return layout;
    }
 
-   private static void renderCard(GuiGraphicsExtractor ctx, Minecraft mc, int x, int y, boolean preview) {
+   private static void renderCard(GuiGraphics ctx, Minecraft mc, int x, int y, boolean preview) {
       if (config != null) {
          MediaBridge.Track track = MediaBridge.get(config);
          if (!preview) {
@@ -380,19 +380,15 @@ public final class DualMusicHud implements ClientModInitializer {
 
                if (singingNow) {
                   ctx.pose().pushMatrix();
-                  float progress = LyricsService.highlightFraction(active, lyricTime);
-                  float frontier = active.wordTimes().isEmpty()
-                     ? wordPacedFrontier(wrapped[0] + wrapped[1], progress)
-                     : LyricsService.frontierForWords(active, lyricTime, wrapped[0] + wrapped[1]);
                   if (config.karaokeWave) {
-                     drawWave(ctx, mc, wrapped[0], 14, 119, frontier, palette.accent());
+                     WordKaraoke.draw(ctx, active, wrapped[0], 0, lyricTime, 14,119,12.5f,palette.accent(),true);
                   } else {
                      hudText(ctx, mc, wrapped[0], 14, 119, -1054476, true);
                   }
 
                   if (!wrapped[1].isBlank()) {
                      if (config.karaokeWave) {
-                        drawWave(ctx, mc, wrapped[1], 14, 134, frontier - wrapped[0].length(), palette.accent());
+                        WordKaraoke.draw(ctx, active, wrapped[1], Math.max(wrapped[0].length(), active.text().indexOf(wrapped[1].replace("\u2026", ""),wrapped[0].length())), lyricTime,14,134,12.5f,palette.accent(),true);
                      } else {
                         hudText(ctx, mc, wrapped[1], 14, 134, -1054476, true);
                      }
@@ -435,8 +431,8 @@ public final class DualMusicHud implements ClientModInitializer {
       }
    }
 
-   static void drawIdleNote(GuiGraphicsExtractor g, float x, float y, int color) {
-      g.blit(GuiPipeline.TEXTURED, ICON_NOTE, Math.round(x), Math.round(y), 0.0F, 0.0F, 12, 12, 64, 64, 64, 64, color);
+   static void drawIdleNote(GuiGraphics g, float x, float y, int color) {
+      g.blit(RenderPipelines.GUI_TEXTURED, ICON_NOTE, Math.round(x), Math.round(y), 0.0F, 0.0F, 12, 12, 64, 64, 64, 64, color);
    }
 
    private static boolean modernText() {
@@ -466,27 +462,27 @@ public final class DualMusicHud implements ClientModInitializer {
       return useMinecraftFont(s) ? LyricsFont.width(mc.font, s) : mc.font.width(s);
    }
 
-   private static void hudText(GuiGraphicsExtractor ctx, Minecraft mc, String text, int x, int y, int color, boolean bold) {
+   private static void hudText(GuiGraphics ctx, Minecraft mc, String text, int x, int y, int color, boolean bold) {
       if (useMinecraftFont(text)) {
          LyricsFont.draw(ctx, mc.font, text, x, y, color);
       } else if (!modernText() || !WalksyUiBridge.text(ctx, text, x, y - 1, 12.0F, color, bold)) {
-         ctx.text(mc.font, text, x, y, color, false);
+         ctx.drawString(mc.font, text, x, y, color, false);
       }
    }
 
-   private static void drawMiniControl(GuiGraphicsExtractor ctx, int x, int y, int w, int h, Identifier icon, int iconColor, int fillColor) {
+   private static void drawMiniControl(GuiGraphics ctx, int x, int y, int w, int h, Identifier icon, int iconColor, int fillColor) {
       drawRounded(ctx, x, y, w, h, h / 2.0F, fillColor);
       int iconSize = Math.min(12, w - 4);
-      ctx.blit(GuiPipeline.TEXTURED, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, 64, 64, 64, 64, iconColor);
+      ctx.blit(RenderPipelines.GUI_TEXTURED, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, 64, 64, 64, 64, iconColor);
    }
 
-   private static void drawRounded(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, int color) {
+   private static void drawRounded(GuiGraphics ctx, float x, float y, float w, float h, float radius, int color) {
       if (!WalksyUiBridge.rounded(ctx, x, y, w, h, radius, color, color)) {
          ctx.fill((int)x, (int)y, (int)(x + w), (int)(y + h), color);
       }
    }
 
-   private static void drawWave(GuiGraphicsExtractor ctx, Minecraft mc, String text, int x, int y, float frontier, int accent) {
+   private static void drawWave(GuiGraphics ctx, Minecraft mc, String text, int x, int y, float frontier, int accent) {
       if (!text.isBlank()) {
          if (LyricsFont.needsMinecraft(text)) {
             float advance = 0.0F;

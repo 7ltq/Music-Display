@@ -1,11 +1,11 @@
 package de.dualhud;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 
 public final class AnubisCardRenderer {
     private AnubisCardRenderer() {}
-    public static void background(GuiGraphicsExtractor ctx,int w,int h,HudConfig c,AlbumPalette palette) {
+    public static void background(GuiGraphics ctx,int w,int h,HudConfig c,AlbumPalette palette) {
         int r=Math.min(c.cornerRadius,22);
         int alpha=Math.max(0,Math.min(255,Math.round(c.glassOpacity*2.55f)));
         int base=0xFF101017;
@@ -23,7 +23,7 @@ public final class AnubisCardRenderer {
         }
         if(c.lightBorder){ctx.fill(r,1,w-r,2,0x3AFFFFFF);ctx.fill(r,h-2,w-r,h-1,0x1EFFFFFF);}
     }
-    private static void rounded(GuiGraphicsExtractor ctx,int left,int top,int right,int bottom,int radius,int a,int b){
+    private static void rounded(GuiGraphics ctx,int left,int top,int right,int bottom,int radius,int a,int b){
         int h=bottom-top;int r=Math.max(0,Math.min(radius,Math.min((right-left)/2,h/2)));
         for(int y=0;y<h;y++){
             int cut=0;
@@ -38,3 +38,4 @@ public final class AnubisCardRenderer {
         }
     }
 }
+

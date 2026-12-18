@@ -35,3 +35,4 @@ public final class UiTheme {
         return pal==null?0x88556576:AlbumPalette.alpha(AlbumPalette.mix(0xFF324356,pal.tertiary(),.52f),186);
     }
 }
+

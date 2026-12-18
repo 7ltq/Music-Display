@@ -8,3 +8,4 @@ public final class DualMusicModMenu implements ModMenuApi {
         return WalksyNativeSettings::create;
     }
 }
+

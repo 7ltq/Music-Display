@@ -139,7 +139,7 @@ public final class LyricsService {
             }
 
             if (end > ms) {
-               result.add(new LyricsService.TimedLine(line.text(), line.ms(), end, line.wordTimes()));
+               result.add(new LyricsService.TimedLine(line.text(), line.ms(), end, line.wordTimes(), line.words().isEmpty() ? WordLyrics.fromStarts(line.text(),line.wordTimes(),end) : line.words()));
             }
          }
 
@@ -175,45 +175,23 @@ public final class LyricsService {
          end = line.ms() + 3500L;
       }
 
-      return new LyricsService.TimedLine(line.text(), line.ms(), end, line.wordTimes());
+      return new LyricsService.TimedLine(line.text(), line.ms(), end, line.wordTimes(), line.words().isEmpty() ? WordLyrics.fromStarts(line.text(),line.wordTimes(),end) : line.words());
    }
 
    private static void fetch(MediaBridge.Track track, String id) {
       try {
-         JsonObject data = lookupLyrics(track.title(), track.artist(), track.durationMs(), track.album());
+         JsonObject data;
+         try {data=lookupLyrics(track.title(),track.artist(),track.durationMs(),track.album());}
+         catch(Exception failure) {data=null;DiagnosticLog.record("LYRICS_LRCLIB_UNAVAILABLE "+failure.getClass().getSimpleName());}
          if (!id.equals(current)) {
             return;
          }
 
-         if (data == null) {
-            DiagnosticLog.record("LYRICS_NOT_FOUND " + track.title());
-            return;
-         }
-
          List<LyricsService.Line> parsed = new ArrayList<>();
-         if (hasTimed(data)) {
-            for (String entry : data.get("syncedLyrics").getAsString().split("\\R")) {
-               Matcher m = LRC.matcher(entry.strip());
-               if (m.matches()) {
-                  long fraction = 0L;
-                  if (m.group(3) != null) {
-                     String t = m.group(3);
-                     fraction = Long.parseLong(t) * (t.length() == 1 ? 100 : (t.length() == 2 ? 10 : 1));
-                  }
-
-                  long ms = (Long.parseLong(m.group(1)) * 60L + Long.parseLong(m.group(2))) * 1000L + fraction;
-                  String raw = m.group(4);
-                  String lyric = WORD.matcher(raw).replaceAll("").strip().replaceAll("\\s+", " ");
-                  if (!lyric.isBlank()) {
-                     parsed.add(new LyricsService.Line(ms, lyric, parseWordTimes(raw, lyric)));
-                  }
-               }
-            }
-         }
-
+         if (hasTimed(data)) parsed.addAll(WordLyrics.parseLrc(data.get("syncedLyrics").getAsString()));
          parsed.sort(Comparator.comparingLong(LyricsService.Line::ms));
          List<String> plain = List.of();
-         if (parsed.isEmpty() && data.has("plainLyrics") && !data.get("plainLyrics").isJsonNull()) {
+         if (parsed.isEmpty() && data != null && data.has("plainLyrics") && !data.get("plainLyrics").isJsonNull()) {
             String raw = data.get("plainLyrics").getAsString();
             List<String> collected = new ArrayList<>();
 
@@ -231,6 +209,19 @@ public final class LyricsService {
             lines = List.copyOf(parsed);
             plainLines = plain;
             DiagnosticLog.record("LYRICS_SYNCED=" + parsed.size() + " PLAIN=" + plain.size());
+            // Publish the quick line-level result before looking for word-level TTML.
+            if (parsed.stream().noneMatch(line -> !line.words().isEmpty())) {
+               try {
+                  var precise = WordLyrics.lookup(track);
+                  if (id.equals(current) && !precise.isEmpty()) {
+                     lines = precise;
+                     plainLines = List.of();
+                     DiagnosticLog.record("LYRICS_WORD_SOURCE=AMLL LINES=" + precise.size());
+                  }
+               } catch (Exception unavailable) {
+                  DiagnosticLog.record("LYRICS_WORD_SOURCE_UNAVAILABLE " + unavailable.getClass().getSimpleName());
+               }
+            }
          }
       } catch (Exception ex) {
          DiagnosticLog.record("LYRICS_ERROR " + ex.getClass().getSimpleName() + " " + ex.getMessage());
@@ -372,16 +363,8 @@ public final class LyricsService {
 
       long start = line.startMs();
       long end = Math.max(start + 200L, line.endMs());
-      if (line.wordTimes() != null && !line.wordTimes().isEmpty()) {
-         long last = line.wordTimes().get(line.wordTimes().size() - 1);
-         int lastChars = 1;
-         String text = line.text() == null ? "" : line.text().strip();
-         int space = text.lastIndexOf(32);
-         if (!text.isEmpty()) {
-            lastChars = text.length() - space - 1;
-         }
-
-         return Math.max(start + 200L, end);
+      if (!line.words().isEmpty()) {
+         return line.words().stream().mapToLong(Word::end).max().orElse(end);
       } else {
          long gap = end - start;
          if (gap <= 9000L) {
@@ -419,67 +402,40 @@ public final class LyricsService {
       return Math.max(0.0F, Math.min(1.0F, (float)(playbackMs - line.startMs()) / (float)length));
    }
 
-   public static float frontierForWords(LyricsService.TimedLine line, long ms, String renderedText) {
-      if (line != null && line.wordTimes() != null && !line.wordTimes().isEmpty()) {
-         Matcher matcher = Pattern.compile("\\S+").matcher(line.text());
-         List<int[]> spans = new ArrayList<>();
-
-         while (matcher.find()) {
-            spans.add(new int[]{matcher.start(), matcher.end()});
-         }
-
-         if (spans.size() != line.wordTimes().size()) {
-            float t = highlightFractionWithoutWords(line, ms);
-            return Math.max(0.0F, Math.min(renderedText.length(), t * renderedText.length()));
-         }
-
-         float frontier = 0.0F;
-
-         for (int i = 0; i < spans.size(); i++) {
-            int fromChar = spans.get(i)[0];
-            int toChar = spans.get(i)[1];
-            long from = line.wordTimes().get(i);
-            long next = i + 1 < spans.size() ? line.wordTimes().get(i + 1) : line.endMs();
-            if (ms < from) {
-               break;
-            }
-
-            int len = toChar - fromChar;
-            long end = Math.max(from + 1L, next);
-            float fraction = Math.max(0.0F, Math.min(1.0F, (float)(ms - from) / (float)(end - from)));
-            fraction = 1.0F - (1.0F - fraction) * (1.0F - fraction);
-            frontier = fromChar + (toChar - fromChar) * fraction;
-            if (fraction >= 1.0F) {
-               frontier = toChar;
-            }
-
-            if (ms < next) {
-               break;
-            }
-
-            if (i + 1 < spans.size()) {
-               frontier = spans.get(i + 1)[0];
-            }
-         }
-
-         return Math.min(renderedText.length(), Math.max(0.0F, frontier));
-      } else {
-         return 0.0F;
+   /** Legacy aggregate for line scrolling and highlighting only. Word rendering uses Word.progress. */
+   public static float frontierForWords(TimedLine line, long ms, String text) {
+      float frontier=0;
+      for (Word word:line.words()) {
+         if(ms<word.begin()) break;
+         frontier=Math.max(frontier,word.from()+(word.to()-word.from())*word.progress(ms));
       }
-   }
-
-   private static float highlightFractionWithoutWords(LyricsService.TimedLine line, long playbackMs) {
-      long length = Math.max(200L, vocalEndMs(line) - line.startMs());
-      return Math.max(0.0F, Math.min(1.0F, (float)(playbackMs - line.startMs()) / (float)length));
+      return Math.min(text.length(),frontier);
    }
 
    private static String enc(String s) {
       return URLEncoder.encode(s, StandardCharsets.UTF_8);
    }
 
-   public record Line(long ms, String text, List<Long> wordTimes) {
+   public record Word(String text, long begin, long end, int from, int to) {
+      public Word {
+         if (text == null || end <= begin || from < 0 || to < from) throw new IllegalArgumentException("Invalid word timing");
+      }
+      public float progress(long now) { return Math.clamp((now-begin)/(float)(end-begin),0f,1f); }
+      public float glowStrength() { return Math.clamp(((end-begin)/1000f-.5f)/1.5f,0f,1f); }
+      public float glow(long now) {
+         if (now < begin) return 0;
+         float progress=progress(now);
+         float rise=progress*progress;
+         float decay=now<=end ? 1f : (float)Math.exp(-(now-end)/240f);
+         return glowStrength()*rise*decay;
+      }
    }
-
-   public record TimedLine(String text, long startMs, long endMs, List<Long> wordTimes) {
+   public record Line(long ms, String text, List<Long> wordTimes, List<Word> words) {
+      public Line(long ms,String text,List<Long> times) { this(ms,text,List.copyOf(times),List.of()); }
+      public Line { wordTimes=List.copyOf(wordTimes); words=List.copyOf(words); }
+   }
+   public record TimedLine(String text, long startMs, long endMs, List<Long> wordTimes, List<Word> words) {
+      public TimedLine(String text,long start,long end,List<Long> times) { this(text,start,end,List.copyOf(times),WordLyrics.fromStarts(text,times,end)); }
+      public TimedLine { wordTimes=List.copyOf(wordTimes); words=List.copyOf(words); }
    }
 }

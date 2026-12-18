@@ -27,3 +27,4 @@ abstract class SetupToastMixin {
         if (FirstRunGuide.isSetupNotice(spec)) FirstRunGuide.noticeBounds(x, y, width, height, alpha);
     }
 }
+
