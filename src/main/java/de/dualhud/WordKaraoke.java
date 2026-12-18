@@ -15,17 +15,38 @@ final class WordKaraoke {
         void clip(float left,float top,float right,float bottom);
         void unclip();
     }
+    private static final java.util.Map<String,int[]> BOUNDARIES=java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String,int[]>(256,.75f,true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<String,int[]> eldest){return size()>256;}
+    });
+    private static int[] boundaries(String text) {
+        return BOUNDARIES.computeIfAbsent(text,key->{
+            var iterator=BreakIterator.getCharacterInstance(Locale.ROOT);iterator.setText(key);var values=new ArrayList<Integer>();
+            for(int point=iterator.first();point!=BreakIterator.DONE;point=iterator.next())values.add(point);
+            return values.stream().mapToInt(Integer::intValue).toArray();
+        });
+    }
+    private record GlyphRun(String[] text,float[] left,float[] center) {}
+    private static GlyphRun glyphRun(Painter painter,String text,float size) {
+        int[] points=boundaries(text);String[] glyphs=new String[points.length-1];float[] left=new float[glyphs.length],center=new float[glyphs.length];
+        float advance=0;
+        for(int i=0;i<glyphs.length;i++) {
+            float end=painter.width(text.substring(0,points[i+1]),size);
+            glyphs[i]=text.substring(points[i],points[i+1]);left[i]=advance;center[i]=(advance+end)*.5f;advance=end;
+        }
+        return new GlyphRun(glyphs,left,center);
+    }
     private WordKaraoke() {}
-    static Painter painter(GuiGraphicsExtractor graphics,boolean bold) {
+    static Painter painter(GuiGraphicsExtractor graphics,boolean bold) {return painter(graphics,bold,false);}
+    static Painter painter(GuiGraphicsExtractor graphics,boolean bold,boolean international) {
         return new Painter() {
             public float width(String text,float size) {
-                if(!LyricsFont.needsMinecraft(text)) {
+                if(!international && !LyricsFont.needsMinecraft(text)) {
                     float w=WalksyUiBridge.width(text,size,bold);if(w>=0)return w;
                 }
                 return LyricsFont.width(Minecraft.getInstance().font,text)*size/10;
             }
             public void text(String text,float x,float y,float size,int color) {
-                if(!LyricsFont.needsMinecraft(text)&&WalksyUiBridge.text(graphics,text,x,y,size,color,bold))return;
+                if(!international && !LyricsFont.needsMinecraft(text)&&WalksyUiBridge.text(graphics,text,x,y,size,color,bold))return;
                 graphics.pose().pushMatrix();
                 try { graphics.pose().translate(x,y).scale(size/10);LyricsFont.draw(graphics,Minecraft.getInstance().font,text,0,0,color); }
                 finally { graphics.pose().popMatrix(); }
@@ -38,7 +59,7 @@ final class WordKaraoke {
         };
     }
     static void draw(GuiGraphicsExtractor g,LyricsService.TimedLine line,String shown,int offset,long now,float x,float y,float size,int accent,boolean bold) {
-        draw(painter(g,bold),line,shown,offset,now,x,y,size,accent);
+        draw(painter(g,bold,LyricsFont.needsMinecraft(shown)),line,shown,offset,now,x,y,size,accent);
     }
     static void draw(Painter painter,LyricsService.TimedLine line,String shown,int offset,long now,float x,float y,float size,int accent) {
         if(shown.isBlank()) return;
@@ -62,7 +83,8 @@ final class WordKaraoke {
             // Prefix measurement keeps kerning and positions stable across timing changes.
             float left=x+painter.width(shown.substring(0,from),size);
             float width=painter.width(text,size);
-            float progress=word.progress(now),glow=precise?word.glow(now):0;
+            float progress=precise?word.progress(now):Math.clamp((legacyFrontier(line.text(),LyricsService.highlightFraction(line,now))-word.from())/Math.max(1,word.to()-word.from()),0f,1f);
+            float glow=precise?word.glow(now)*.45f:0;
             float zoom=1+.025f*glow,lift=size*.09f*glow;
             float wx=left-width*(zoom-1)/2,wy=y-lift,ws=size*zoom;
             int hidden=Math.max(0,offset-word.from());
@@ -77,21 +99,18 @@ final class WordKaraoke {
                     }
                 }
             }
-            waveText(painter,text,wx,wy,ws,0xFFAAAAAA,fill*zoom,now>=word.begin()&&now<word.end());
+            var glyphs=glyphRun(painter,text,ws);
+            waveText(painter,glyphs,wx,wy,ws,0xFFAAAAAA,fill*zoom,progress>0&&progress<1);
             if(progress<=0)continue;
             painter.clip(wx-size,wy-size,wx+fill*zoom,wy+size*2);
-            try {waveText(painter,text,wx,wy,ws,active,fill*zoom,now>=word.begin()&&now<word.end());} finally {painter.unclip();}
+            try {waveText(painter,glyphs,wx,wy,ws,active,fill*zoom,progress>0&&progress<1);} finally {painter.unclip();}
         }
     }
-    private static void waveText(Painter p,String text,float x,float y,float size,int color,float fill,boolean singing) {
-        var characters=BreakIterator.getCharacterInstance(Locale.ROOT);characters.setText(text);
-        int from=characters.first();
-        for(int to=characters.next();to!=BreakIterator.DONE;from=to,to=characters.next()) {
-            float left=p.width(text.substring(0,from),size);
-            float right=p.width(text.substring(0,to),size);
-            float distance=((left+right)*.5f-fill)/Math.max(1,size*.38f);
-            float lift=singing ? size*.07f*(float)Math.exp(-distance*distance) : 0;
-            p.text(text.substring(from,to),x+left,y-lift,size,color);
+    private static void waveText(Painter p,GlyphRun glyphs,float x,float y,float size,int color,float fill,boolean singing) {
+        for(int i=0;i<glyphs.text.length;i++) {
+            float distance=(glyphs.center[i]-fill)/Math.max(1,size*.38f);
+            float lift=singing ? size*.032f*(float)Math.exp(-distance*distance) : 0;
+            p.text(glyphs.text[i],x+glyphs.left[i],y-lift,size,color);
         }
     }
     static String fit(Painter p,String text,float width,float size) {
@@ -124,5 +143,45 @@ final class WordKaraoke {
         }
         return List.copyOf(rows);
     }
+
+   static float legacyFrontier(String text, float progress) {
+      if (text.isEmpty()) {
+         return 0.0F;
+      }
+
+      float[] weight = new float[text.length()];
+      float total = 0.0F;
+      int n = text.length();
+      int i = 0;
+
+      while (i < n) {
+         int start = i;
+         boolean space = Character.isWhitespace(text.charAt(i));
+
+         while (i < n && Character.isWhitespace(text.charAt(i)) == space) {
+            i++;
+         }
+
+         int len = i - start;
+         float perChar = space ? 0.3F : (float)(0.7 + 0.8 / Math.sqrt(Math.max(1, len)));
+
+         for (int j = start; j < i; j++) {
+            weight[j] = perChar;
+            total += perChar;
+         }
+      }
+
+      float target = Math.max(0.0F, Math.min(1.0F, progress)) * total;
+
+      for (int j = 0; j < n; j++) {
+         if (target <= weight[j]) {
+            return j + target / Math.max(0.001F, weight[j]);
+         }
+
+         target -= weight[j];
+      }
+
+      return n;
+   }
 
 }

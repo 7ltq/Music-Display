@@ -214,7 +214,7 @@ public final class LyricsService {
                try {
                   var precise = WordLyrics.lookup(track);
                   if (id.equals(current) && !precise.isEmpty()) {
-                     lines = precise;
+                     lines = parsed.isEmpty() ? precise : WordLyrics.enrich(parsed,precise);
                      plainLines = List.of();
                      DiagnosticLog.record("LYRICS_WORD_SOURCE=AMLL LINES=" + precise.size());
                   } else if(id.equals(current)) {

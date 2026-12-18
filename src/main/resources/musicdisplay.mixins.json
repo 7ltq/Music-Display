@@ -2,6 +2,6 @@
   "required": true,
   "package": "de.dualhud.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["MusicSkyPassMixin", "MusicShortcutMixin", "SetupToastMixin", "SetupToastMouseMixin", "SetupGuidePageMixin", "SetupReplayButtonMixin"],
+  "client": ["MusicSkyPassMixin", "MusicGlassRenderMixin", "MusicShortcutMixin", "SetupToastMixin", "SetupToastMouseMixin", "SetupGuidePageMixin", "SetupReplayButtonMixin"],
   "injectors": {"defaultRequire": 1}
 }
