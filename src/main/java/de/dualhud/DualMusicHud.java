@@ -276,6 +276,7 @@ public final class DualMusicHud implements ClientModInitializer {
          ctx.pose().translate(x, y);
          ctx.pose().scale(fit, fit);
          CloudBackdrop.drawWalksyCard(ctx, mc, palette, w, h, Math.min(28, Math.max(10, config.cornerRadius + 6)), Math.round(config.miniOpacity * 2.55F));
+         ctx.enableScissor(0,0,w,h);
          if (config.showAlbumArt) {
             int artSize = 82;
             if (!WalksyUiBridge.rounded(ctx, 12.0F, 12.0F, artSize, artSize, 10.0F, palette.primary(), palette.secondary())) {
@@ -349,7 +350,9 @@ public final class DualMusicHud implements ClientModInitializer {
                   line = "";
                }
 
-               String[] wrapped = wrap(mc, line, w - 28);
+               var lyricPainter=WordKaraoke.painter(ctx,true);
+               var lyricRows=WordKaraoke.wrap(lyricPainter,line,w-32,12f,2);
+               String[] wrapped={lyricRows.isEmpty()?"":lyricRows.get(0).text(),lyricRows.size()<2?"":lyricRows.get(1).text()};
                if (!preview) {
                   String trackKey = live ? track.title() + track.artist() : "";
                   String activeKey = singingNow ? trackKey + active.startMs() : "";
@@ -381,14 +384,14 @@ public final class DualMusicHud implements ClientModInitializer {
                if (singingNow) {
                   ctx.pose().pushMatrix();
                   if (config.karaokeWave) {
-                     WordKaraoke.draw(ctx, active, wrapped[0], 0, lyricTime, 14,119,12.5f,palette.accent(),true);
+                     WordKaraoke.draw(ctx, active, wrapped[0], 0, lyricTime, 14,119,12f,palette.accent(),true);
                   } else {
                      hudText(ctx, mc, wrapped[0], 14, 119, -1054476, true);
                   }
 
                   if (!wrapped[1].isBlank()) {
                      if (config.karaokeWave) {
-                        WordKaraoke.draw(ctx, active, wrapped[1], Math.max(wrapped[0].length(), active.text().indexOf(wrapped[1].replace("\u2026", ""),wrapped[0].length())), lyricTime,14,134,12.5f,palette.accent(),true);
+                        WordKaraoke.draw(ctx, active, wrapped[1], lyricRows.get(1).offset(), lyricTime,14,134,12f,palette.accent(),true);
                      } else {
                         hudText(ctx, mc, wrapped[1], 14, 134, -1054476, true);
                      }
@@ -427,6 +430,7 @@ public final class DualMusicHud implements ClientModInitializer {
             }
          }
 
+         ctx.disableScissor();
          ctx.pose().popMatrix();
       }
    }

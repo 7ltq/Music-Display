@@ -148,9 +148,10 @@ public final class MusicWorldLyricsRenderer {
                            int firstGlyph=0;
                            if(timing!=null) while(firstGlyph<word.glyphTiming.length && word.glyphTiming[firstGlyph]!=timing)firstGlyph++;
                            float highlight=timing==null?1:Easing.clamp01(highlightedChars-(glyph.index-firstGlyph));
-                           float glow=timing==null?0:timing.glow(position);
+                           float glow=timing==null||word.estimatedTiming?0:timing.glow(position);
                            float wave=glow;
-                           float bump=glow*.8f;
+                           float distance=glyph.index-firstGlyph+.5f-highlightedChars;
+                           float bump=glow*.8f+(timing!=null && position>=timing.begin()&&position<timing.end() ? .7f*(float)Math.exp(-distance*distance/1.7f):0);
                            int foreground = AlbumPalette.mix(-6445124, activeColor, highlight);
                            int color = Math.round(opacity * 255.0F) << 24 | foreground & 16777215;
                            Matrix4f pose = new Matrix4f(basis).translate(glyph.x - word.width / 2.0F, -5.0F - bump, 0.0F).scale(1+.025f*glow);
@@ -182,39 +183,8 @@ public final class MusicWorldLyricsRenderer {
    }
 
    private static List<MusicWorldLyricsRenderer.Segment> splitWords(LyricsService.TimedLine line) {
-      String text = line.text().strip();
-      List<String> words = new ArrayList<>();
-
-      for (String part : text.split("\\s+")) {
-         if (!part.isBlank()) {
-            words.add(part);
-         }
-      }
-
-      if (words.isEmpty()) {
-         return List.of();
-      }
-
-      if (!line.words().isEmpty()) {
-         var precise=new ArrayList<Segment>();int i=0;
-         for(var word:line.words()) precise.add(new Segment(word.text(),word.begin(),word.end(),line.startMs()+"/"+(i++),true));
-         return List.copyOf(precise);
-      }
-      List<Long> timestamps = line.wordTimes();
-      boolean precise = timestamps.size() == words.size();
-      List<MusicWorldLyricsRenderer.Segment> out = new ArrayList<>();
-      long span = Math.max(1L, LyricsService.vocalEndMs(line) - line.startMs());
-
-      for (int i = 0; i < words.size(); i++) {
-         long when = precise ? timestamps.get(i) : line.startMs() + span * i / words.size();
-         long next = precise && i + 1 < words.size() ? timestamps.get(i + 1) : line.startMs() + span * (i + 1) / words.size();
-         if (i == words.size() - 1) {
-            next = Math.max(next, LyricsService.vocalEndMs(line));
-         }
-
-         out.add(new MusicWorldLyricsRenderer.Segment(words.get(i), when, Math.max(when + 90L, next), line.startMs() + "/" + i));
-      }
-
+      var out=new ArrayList<Segment>();int i=0;
+      for(var timing:LyricsService.animationWords(line)) out.add(new Segment(timing.text(),timing.begin(),timing.end(),line.startMs()+"/"+(i++),!line.words().isEmpty()));
       return List.copyOf(out);
    }
 
@@ -237,7 +207,10 @@ public final class MusicWorldLyricsRenderer {
                pitch,
                font
             );
-            if(WORDS.size()>before && segment.precise) attachTiming(WORDS.getLast(),segment.text,List.of(new LyricsService.Word(segment.text,segment.start,segment.end,0,segment.text.length())));
+            if(WORDS.size()>before) {
+               attachTiming(WORDS.getLast(),segment.text,List.of(new LyricsService.Word(segment.text,segment.start,segment.end,0,segment.text.length())));
+               WORDS.getLast().estimatedTiming=!segment.precise;
+            }
          }
       }
 
@@ -270,10 +243,11 @@ public final class MusicWorldLyricsRenderer {
                   var times=new ArrayList<LyricsService.Word>();int cursor=0;
                   for(int i=first;i<end;i++) {
                      var segment=segments.get(i);
-                     if(segment.precise) times.add(new LyricsService.Word(segment.text,segment.start,segment.end,cursor,cursor+segment.text.length()));
+                     times.add(new LyricsService.Word(segment.text,segment.start,segment.end,cursor,cursor+segment.text.length()));
                      cursor+=segment.text.length()+1;
                   }
                   attachTiming(WORDS.getLast(),combined.toString(),times);
+                  WORDS.getLast().estimatedTiming=!start.precise;
                }
             }
          }
@@ -535,6 +509,7 @@ public final class MusicWorldLyricsRenderer {
       final List<MusicWorldLyricsRenderer.Glyph> glyphs;
       final int glyphCount;
       LyricsService.Word[] glyphTiming;
+      boolean estimatedTiming;
       long leave = -1L;
 
       Word(

@@ -91,6 +91,8 @@ public final class MusicDisplayTest implements FabricClientGameTest {
         WordTimingTest.run(c);
         GuideTest.run(c);
         c.runOnClient(mc -> fixture("AROUND_YOU"));
+        WordTimingTest.layoutRegression(c);
+        c.runOnClient(mc -> fixture("AROUND_YOU"));
         c.runOnClient(mc -> {
             setLyrics("lines", List.of(new LyricsService.Line(30000, "Vocals return", List.of())));
             var track = new MediaBridge.Track("Spotify", "Orbit", "Studio", "", 0, 120000, true);
