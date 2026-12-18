@@ -20,8 +20,8 @@ public final class HudDragScreen extends Screen {
         int[] bounds=DualMusicHud.hudBounds(width,height);
         x=bounds[0];y=bounds[1];
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor ctx){
-        int mouseX=ctx.mouseX(), mouseY=ctx.mouseY();
+    @Override public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta){
+        
         DualMusicHud.drawEditorHud(ctx,Minecraft.getInstance(),x,y);
         {
             int cx=width/2, row=buttonRow();
