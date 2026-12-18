@@ -2,7 +2,7 @@ name: Build Music Display
 
 on:
   push:
-    branches: [main, 'port/26.4']
+    branches: [main, 'port/26.4', 'backport/**']
   pull_request:
   workflow_dispatch:
 
@@ -79,13 +79,13 @@ jobs:
       - name: Upload Minecraft Mod
         uses: actions/upload-artifact@v4
         with:
-          name: MusicDisplay-26.4-Windows
+          name: MusicDisplay-26.2-Windows
           path: build/libs/Musicdisplay.jar
           if-no-files-found: error
 
       - name: Upload Mod Sources
         uses: actions/upload-artifact@v4
         with:
-          name: MusicDisplay-26.4-Sources
+          name: MusicDisplay-26.2-Sources
           path: build/libs/*-sources.jar
           if-no-files-found: warn

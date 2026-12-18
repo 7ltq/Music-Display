@@ -47,6 +47,7 @@ public final class MusicWorldLyricsRenderer {
    private static final Random RANDOM = new Random();
    private static final Set<String> SPAWNED = new HashSet<>();
    private static final List<MusicWorldLyricsRenderer.Word> WORDS = new ArrayList<>();
+   private static List<LyricsService.Word> previousWordTimings=List.of();
    private static final List<SkyGlyph> FRAME_GLYPHS = new ArrayList<>(96);
    private static String trackKey = "";
    private static long previousPosition = -1L;
@@ -75,7 +76,7 @@ public final class MusicWorldLyricsRenderer {
             long position = Math.max(0L, track.positionMs() + cfg.lyricOffsetMs);
             String key = track.title() + track.artist() + track.durationMs();
             String mode = cfg.worldLyricsMode;
-            if (!key.equals(trackKey) || !mode.equals(previousMode) || previousPosition >= 0L && Math.abs(position - previousPosition) > 3000L) {
+            if (!key.equals(trackKey) || !mode.equals(previousMode) || previousPosition >= 0L && (position < previousPosition-100L || Math.abs(position - previousPosition) > 3000L)) {
                reset();
                trackKey = key;
                previousMode = mode;
@@ -89,8 +90,10 @@ public final class MusicWorldLyricsRenderer {
             float cameraYaw = camera.yRot;
             float cameraPitch = -camera.xRot;
             if (line != null && LyricsService.vocalActive(line, position) && !line.text().isBlank()) {
-               if (line.startMs() != previousLineStart || !line.text().equals(previousLineText) || previousFont != mc.font) {
+               if(line.startMs()==previousLineStart && !previousWordTimings.equals(line.words())) {WORDS.clear();SPAWNED.clear();}
+               if (!previousWordTimings.equals(line.words()) || line.startMs() != previousLineStart || !line.text().equals(previousLineText) || previousFont != mc.font) {
                   segments = splitWords(line);
+                  previousWordTimings=line.words();
                   previousLineStart = line.startMs();
                   previousLineText = line.text();
                   previousFont = mc.font;
@@ -138,28 +141,25 @@ public final class MusicWorldLyricsRenderer {
                            .rotateY((float)Math.toRadians(word.twist))
                            .rotateZ((float)Math.toRadians(word.roll))
                            .scale(size);
-                        float elapsed = Math.max(0.0F, age);
-                        float wordProgress = word.highlightedFor <= 0L ? 1.0F : Easing.clamp01(elapsed / (float)word.highlightedFor);
-                        float frontier = wordProgress * word.glyphCount;
-                        int inactive = -6445124;
-                        float pulse = 0.93F + 0.07F * (float)Math.sin(age * GLOW_PULSE_SPEED);
-
                         for (MusicWorldLyricsRenderer.Glyph glyph : word.glyphs) {
-                           float passed = frontier - glyph.index;
-                           float highlight = Easing.clamp01(passed);
-                           highlight = highlight * highlight * (3.0F - 2.0F * highlight);
-                           float distance = glyph.index + 0.5F - frontier;
-                           float wave = (float)Math.exp(-distance * distance / 1.7F) * pulse;
-                           float bump = wave * 0.95F;
+                           var timing=word.glyphTiming[Math.min(glyph.index,word.glyphTiming.length-1)];
+                           float progress=timing==null?1:timing.progress(position);
+                           float highlightedChars=timing==null?word.glyphCount:progress*timing.text().codePointCount(0,timing.text().length());
+                           int firstGlyph=0;
+                           if(timing!=null) while(firstGlyph<word.glyphTiming.length && word.glyphTiming[firstGlyph]!=timing)firstGlyph++;
+                           float highlight=timing==null?1:Easing.clamp01(highlightedChars-(glyph.index-firstGlyph));
+                           float glow=timing==null?0:timing.glow(position);
+                           float wave=glow;
+                           float bump=glow*.8f;
                            int foreground = AlbumPalette.mix(-6445124, activeColor, highlight);
                            int color = Math.round(opacity * 255.0F) << 24 | foreground & 16777215;
-                           Matrix4f pose = new Matrix4f(basis).translate(glyph.x - word.width / 2.0F, -5.0F - bump, 0.0F);
+                           Matrix4f pose = new Matrix4f(basis).translate(glyph.x - word.width / 2.0F, -5.0F - bump, 0.0F).scale(1+.025f*glow);
                            float intensity = wave * opacity;
-                           if (intensity > 0.3F && highlight > 0.07F && highlight < 0.98F) {
+                           if (intensity > 0.01F) {
                               int core = Math.round(intensity * 0.18F * 255.0F) << 24 | activeColor & 16777215;
 
                               for (TextRenderable item : glyph.renderables) {
-                                 glyphs.add(new SkyGlyph(item, new Matrix4f(pose).translate(0.0F, 0.0F, -0.012F).scale(1.035F), core, 1, true));
+                                 glyphs.add(new SkyGlyph(item, new Matrix4f(pose).translate(-glow*.25f, glow*.15f, -0.012F).scale(1+.07f*glow), core, 1, true));
                               }
                            }
 
@@ -195,6 +195,11 @@ public final class MusicWorldLyricsRenderer {
          return List.of();
       }
 
+      if (!line.words().isEmpty()) {
+         var precise=new ArrayList<Segment>();int i=0;
+         for(var word:line.words()) precise.add(new Segment(word.text(),word.begin(),word.end(),line.startMs()+"/"+(i++),true));
+         return List.copyOf(precise);
+      }
       List<Long> timestamps = line.wordTimes();
       boolean precise = timestamps.size() == words.size();
       List<MusicWorldLyricsRenderer.Segment> out = new ArrayList<>();
@@ -220,6 +225,7 @@ public final class MusicWorldLyricsRenderer {
          }
 
          if (position - segment.start <= LATE_LIMIT_MS && SPAWNED.add(segment.key)) {
+            int before=WORDS.size();
             spawn(
                segment.text,
                segment.key,
@@ -231,6 +237,7 @@ public final class MusicWorldLyricsRenderer {
                pitch,
                font
             );
+            if(WORDS.size()>before && segment.precise) attachTiming(WORDS.getLast(),segment.text,List.of(new LyricsService.Word(segment.text,segment.start,segment.end,0,segment.text.length())));
          }
       }
 
@@ -257,12 +264,29 @@ public final class MusicWorldLyricsRenderer {
                   combined.append(segments.get(i).text);
                }
 
+               int before=WORDS.size();
                spawnSky(combined.toString(), Math.max(900L, last.end - start.start), Math.max(170L, last.end - position), now, eyes, yaw, pitch, font);
+               if(WORDS.size()>before) {
+                  var times=new ArrayList<LyricsService.Word>();int cursor=0;
+                  for(int i=first;i<end;i++) {
+                     var segment=segments.get(i);
+                     if(segment.precise) times.add(new LyricsService.Word(segment.text,segment.start,segment.end,cursor,cursor+segment.text.length()));
+                     cursor+=segment.text.length()+1;
+                  }
+                  attachTiming(WORDS.getLast(),combined.toString(),times);
+               }
             }
          }
       }
 
       limit();
+   }
+
+   private static void attachTiming(Word word,String text,List<LyricsService.Word> times) {
+      for(int i=0;i<word.glyphTiming.length;i++) {
+         int offset=text.offsetByCodePoints(0,Math.min(i,text.codePointCount(0,text.length())));
+         for(var timing:times) if(offset>=timing.from()&&offset<timing.to()) {word.glyphTiming[i]=timing;break;}
+      }
    }
 
    private static void spawn(String text, String key, long hold, long highlightedFor, long now, Vec3 eyes, float yaw, float pitch, Font font) {
@@ -315,8 +339,8 @@ public final class MusicWorldLyricsRenderer {
                sizeFactor * 9.0F,
                BLOCKS_PER_PIXEL,
                now,
-               Math.min(4200L, hold),
-               Math.min(4200L, highlightedFor),
+               hold,
+               highlightedFor,
                false,
                List.copyOf(rendered)
             )
@@ -407,8 +431,8 @@ public final class MusicWorldLyricsRenderer {
             9.0F,
             0.095F,
             now,
-            Math.min(4200L, hold),
-            Math.min(4200L, highlightedFor),
+            hold,
+            highlightedFor,
             true,
             List.copyOf(glyphs)
          )
@@ -488,7 +512,8 @@ public final class MusicWorldLyricsRenderer {
    private record Glyph(float x, int index, List<TextRenderable> renderables) {
    }
 
-   private record Segment(String text, long start, long end, String key) {
+   private record Segment(String text, long start, long end, String key, boolean precise) {
+      Segment(String text,long start,long end,String key){this(text,start,end,key,false);}
    }
 
    private static final class Word {
@@ -509,6 +534,7 @@ public final class MusicWorldLyricsRenderer {
       final boolean skyMode;
       final List<MusicWorldLyricsRenderer.Glyph> glyphs;
       final int glyphCount;
+      LyricsService.Word[] glyphTiming;
       long leave = -1L;
 
       Word(
@@ -546,6 +572,7 @@ public final class MusicWorldLyricsRenderer {
          this.skyMode = skyMode;
          this.glyphs = glyphs;
          this.glyphCount = glyphs.size();
+         this.glyphTiming = new LyricsService.Word[glyphs.size()];
       }
    }
 }

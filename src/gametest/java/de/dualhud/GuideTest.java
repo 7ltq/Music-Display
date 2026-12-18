@@ -97,8 +97,8 @@ final class GuideTest {
             xpos.setDouble(mc.mouseHandler,(x.getFloat(null)+w.getFloat(null)/2)*mc.getWindow().getWidth()/mc.getWindow().getGuiScaledWidth());
             ypos.setDouble(mc.mouseHandler,(y.getFloat(null)+h.getFloat(null)/2)*mc.getWindow().getHeight()/mc.getWindow().getGuiScaledHeight());
             var button=new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0);
-            mc.mouseHandler.onButton(mc.getWindow().handle(),button,InputConstants.PRESS);
-            mc.mouseHandler.onButton(mc.getWindow().handle(),button,InputConstants.RELEASE);
+            var onButtonPRESS=mc.mouseHandler.getClass().getDeclaredMethod("onButton",long.class,MouseButtonInfo.class,int.class); onButtonPRESS.setAccessible(true); onButtonPRESS.invoke(mc.mouseHandler,mc.getWindow().handle(),button,InputConstants.PRESS);
+            var onButtonRELEASE=mc.mouseHandler.getClass().getDeclaredMethod("onButton",long.class,MouseButtonInfo.class,int.class); onButtonRELEASE.setAccessible(true); onButtonRELEASE.invoke(mc.mouseHandler,mc.getWindow().handle(),button,InputConstants.RELEASE);
         });
         c.waitFor(mc -> mc.gui.screen()!=null && mc.gui.screen().getClass().getName().endsWith("WalksyLibPanelScreen"),100);
         c.waitTicks(12);

@@ -63,7 +63,7 @@ public final class FirstRunGuide {
         noticeFrame = System.nanoTime();
         if (!noticeSoundPlayed) {
             noticeSoundPlayed = true;
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN, 1.0f));
             DiagnosticLog.record("GUIDE_NOTICE_SOUND");
         }
     }

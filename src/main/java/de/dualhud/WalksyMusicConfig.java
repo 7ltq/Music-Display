@@ -211,10 +211,13 @@ public final class WalksyMusicConfig implements WalksyLibApi {
             if (vocal) {
                String line = truncate(canvas, active.text(), lyricSize, remaining);
                if (config.karaokeWave) {
-                  float frontier = active.wordTimes().isEmpty()
-                     ? wordPacedFrontier(line, LyricsService.highlightFraction(active, ms))
-                     : LyricsService.frontierForWords(active, ms, line);
-                  drawKaraoke(canvas, line, tx, lyricY, lyricSize, frontier, highlight);
+                  var graphics=canvas.graphics();
+                  WordKaraoke.draw(new WordKaraoke.Painter() {
+                     public float width(String value,float size){return previewWidth(canvas,value,size);}
+                     public void text(String value,float x,float y,float size,int color){previewText(canvas,value,x,y,size,color);}
+                     public void clip(float l,float t,float r,float b){graphics.enableScissorWithin(l,t,r,b);}
+                     public void unclip(){graphics.disableScissor();}
+                  },active,line,0,ms,tx,lyricY,lyricSize,highlight);
                } else {
                   previewText(canvas, line, tx, lyricY, lyricSize, -1577739);
                }

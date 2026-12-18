@@ -45,21 +45,7 @@ final class InWorldLyricsOverlay {
                   int width = mc.font.width(lyric);
                   int x = Math.max(8, Math.min(sw - width - 8, sw * xs[slot] / 100 - width / 2));
                   int y = Math.max(10, Math.min(sh - 20, sh * ys[slot] / 100));
-                  float frontier = active.wordTimes().isEmpty()
-                     ? lyric.length() * LyricsService.highlightFraction(active, time)
-                     : LyricsService.frontierForWords(active, time, lyric);
-                  int colorA = -5457460;
-                  int colorB = AlbumPalette.mix(-1, UiTheme.accent(cfg), 0.2F);
-                  int cursor = 0;
-
-                  for (int i = 0; i < lyric.length(); i++) {
-                     String glyph = lyric.substring(i, i + 1);
-                     float t = Math.max(0.0F, Math.min(1.0F, frontier - i));
-                     t = t * t * (3.0F - 2.0F * t);
-                     int color = AlbumPalette.mix(colorA, colorB, t);
-                     gfx.text(mc.font, glyph, x + cursor, y, color, true);
-                     cursor += mc.font.width(glyph);
-                  }
+                  WordKaraoke.draw(gfx,active,lyric,0,time,x,y,10,UiTheme.accent(cfg),false);
                }
             }
          }

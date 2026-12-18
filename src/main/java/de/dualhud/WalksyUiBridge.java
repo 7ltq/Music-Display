@@ -3,7 +3,7 @@ package de.dualhud;
 import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 final class WalksyUiBridge {
@@ -223,8 +223,8 @@ final class WalksyUiBridge {
          }
 
          if (textureObj instanceof Identifier tex) {
-            g.blit(GuiPipeline.TEXTURED, tex, x, y, 8.0F, 8.0F, size, size, 64, 64, 64, 64);
-            g.blit(GuiPipeline.TEXTURED, tex, x, y, 40.0F, 8.0F, size, size, 64, 64, 64, 64);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 8.0F, 8.0F, size, size, 64, 64, 64, 64);
+            g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, 40.0F, 8.0F, size, size, 64, 64, 64, 64);
             return true;
          } else {
             return false;

@@ -6,14 +6,14 @@ import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline.Builder;
 import java.nio.ByteBuffer;
@@ -27,11 +27,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Map.Entry;
 import net.minecraft.client.gui.Font.DisplayMode;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPassLayouts;
-import net.minecraft.client.gui.GuiPipeline;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.StagedVertexBuffer.ExecuteInfo;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -53,15 +49,9 @@ final class GlyphDrawer {
    }
 
    private static RenderPipeline skyPipeline(String name, boolean grayscale, boolean depthTest) {
-      Builder builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-         .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-         .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-         .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-         .withVertexShader("core/text")
-         .withFragmentShader("core/text")
-         .withPrimitiveTopology(PrimitiveTopology.QUADS)
-         .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+      Builder builder = RenderPipeline.builder(RenderPipelines.TEXT_SNIPPET).withVertexShader("core/text").withFragmentShader("core/text")
          .withLocation(Identifier.fromNamespaceAndPath("musicdisplay", "pipeline/" + name))
+         .withShaderDefine("IS_SEE_THROUGH")
          .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
          .withDepthStencilState(depthTest ? Optional.of(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)) : Optional.empty());
       if (grayscale) {
@@ -108,7 +98,7 @@ final class GlyphDrawer {
                   size = (size + vertexSize - 1) / vertexSize * vertexSize;
                   offsets.add(size);
                   int indexCount = mesh.drawState().indexCount();
-                  draws.add(new GlyphDrawer.Draw(skyRenderType(type, !group.getKey().depthTested(), group.getValue().getFirst().renderable().guiPipeline() == GuiPipeline.TEXT_GRAYSCALE), size / vertexSize, indexCount));
+                  draws.add(new GlyphDrawer.Draw(skyRenderType(type, !group.getKey().depthTested()), size / vertexSize, indexCount));
                   maxIndexCount = Math.max(maxIndexCount, indexCount);
                   size += mesh.vertexBuffer().remaining();
                }
@@ -135,24 +125,30 @@ final class GlyphDrawer {
       }
 
       AutoStorageIndexBuffer quadIndices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-      GpuBuffer indexBuffer = quadIndices.getBuffer(maxIndexCount);
+      GpuBuffer var34 = quadIndices.getBuffer(maxIndexCount);
 
-      try (RenderPass pass = RenderSystem.getDevice()
+      try (RenderPass var35 = RenderSystem.getDevice()
             .createCommandEncoder()
-            .createRenderPass(() -> "Lyrics in the sky", RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
+            .createRenderPass(() -> "Lyrics in the sky", target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty())) {
          for (GlyphDrawer.Draw draw : draws) {
-            draw.renderType()
-               .drawFromBuffer(
-                  new ExecuteInfo(vertexBuffers[slot], indexBuffer, quadIndices.type(), draw.baseVertex(), 0, draw.indexCount(), PrimitiveTopology.QUADS), pass
-               );
+            PreparedRenderType prepared=draw.renderType();
+            var pass=var35;
+            pass.setPipeline(prepared.pipeline());
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms",prepared.dynamicTransforms());
+            for(var texture:prepared.textures()) pass.bindTexture(texture.name(),texture.textureView(),texture.sampler());
+            pass.setVertexBuffer(0,vertexBuffers[slot].slice());
+            pass.setIndexBuffer(var34,quadIndices.type());
+            pass.drawIndexed(draw.baseVertex(),0,draw.indexCount(),1,0);
          }
       }
    }
 
-   private static PreparedRenderType skyRenderType(RenderType type, boolean overlay, boolean grayscale) {
+   private static PreparedRenderType skyRenderType(RenderType type, boolean overlay) {
       PreparedRenderType prepared = type.prepare();
+      boolean grayscale = type.pipeline() == RenderPipelines.TEXT_GRAYSCALE_SEE_THROUGH;
       RenderPipeline pipeline = overlay ? (grayscale ? OVERLAY_TEXT_GRAYSCALE : OVERLAY_TEXT) : (grayscale ? SKY_TEXT_GRAYSCALE : SKY_TEXT);
-      return new PreparedRenderType(prepared.name(), stage -> pipeline, prepared.dynamicTransforms(), prepared.textures());
+      return new PreparedRenderType(pipeline, prepared.outputTarget(), prepared.dynamicTransforms(), prepared.scissorState(), prepared.textures());
    }
 
    private static ByteBuffer uploadBuffer(int slot, int size) {
@@ -171,7 +167,7 @@ final class GlyphDrawer {
          }
 
          int capacity = Integer.highestOneBit(Math.max(1024, size - 1)) << 1;
-         vertexBuffers[slot] = device.createBuffer(() -> "Lyrics in the sky vertices", GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_VERTEX, capacity);
+         vertexBuffers[slot] = device.createBuffer(() -> "Lyrics in the sky vertices", 40, capacity);
       }
    }
 
@@ -181,3 +177,5 @@ final class GlyphDrawer {
    private record Group(RenderType type, int layer, boolean depthTested) {
    }
 }
+
+
