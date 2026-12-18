@@ -1,4 +1,3 @@
-
 name: Build Music Display
 
 on:
@@ -7,9 +6,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout source
@@ -33,22 +36,56 @@ jobs:
 
       - name: Build Windows Media Bridge
         shell: pwsh
-        run: |
-          dotnet publish WindowsMediaBridge/WindowsMediaBridge.csproj -c Release -r win-x64 --self-contained true
+        run: dotnet publish WindowsMediaBridge/WindowsMediaBridge.csproj -c Release -r win-x64 --self-contained true
+
+      - name: Upload Windows Media Bridge
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindowsMediaBridge-win-x64
+          path: WindowsMediaBridge/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/WindowsMediaBridge.exe
+          if-no-files-found: error
 
       - name: Build Minecraft Mod
+        id: mod-build
         shell: pwsh
         run: gradle clean build --no-daemon --stacktrace
 
-      - name: Inspect Minecraft 26.4 rendering API if compilation fails
-        if: failure()
+      - name: Inspect Minecraft rendering API if compilation fails
+        if: failure() && steps.mod-build.outcome == 'failure'
         shell: pwsh
         run: gradle inspectMinecraftRenderingApi --no-daemon
 
-      - name: Upload build artifacts
+      - name: Verify bundled Windows Media Bridge
+        shell: pwsh
+        run: |
+          $bridge = 'WindowsMediaBridge/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/WindowsMediaBridge.exe'
+          $jar = 'build/libs/Musicdisplay.jar'
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $jar).Path)
+          try {
+            $entry = $zip.GetEntry('dualmusichud/native/WindowsMediaBridge.exe')
+            if ($null -eq $entry) { throw 'WindowsMediaBridge.exe is missing from Musicdisplay.jar' }
+            $stream = $entry.Open()
+            try {
+              $bundledHash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+            } finally {
+              $stream.Dispose()
+            }
+            $bridgeHash = (Get-FileHash -LiteralPath $bridge -Algorithm SHA256).Hash
+            if ($bundledHash -ne $bridgeHash) { throw 'Bundled bridge does not match the freshly built executable' }
+          } finally {
+            $zip.Dispose()
+          }
+
+      - name: Upload Minecraft Mod
         uses: actions/upload-artifact@v4
         with:
           name: MusicDisplay-26.4-Windows
-          path: build/libs/*.jar
+          path: build/libs/Musicdisplay.jar
           if-no-files-found: error
 
+      - name: Upload Mod Sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicDisplay-26.4-Sources
+          path: build/libs/*-sources.jar
+          if-no-files-found: warn
