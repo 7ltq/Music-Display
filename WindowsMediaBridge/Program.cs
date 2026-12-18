@@ -4,6 +4,16 @@ using Windows.Media.Control;
 using Windows.Storage.Streams;
 
 
+if(args is ["--app-volume-probe",var probeSource]) {
+    Console.WriteLine(JsonSerializer.Serialize(new {volume=AppVolume.Read(probeSource)}));
+    return;
+}
+
+if(args is ["--app-volume-check",var checkSource]) {
+    Console.WriteLine(JsonSerializer.Serialize(new {volume=AppVolume.Check(checkSource)}));
+    return;
+}
+
 // An isolated single poll lets the client tests exercise Windows media sessions
 // without listening for commands or touching the running player's bridge.
 bool snapshot = args is ["--snapshot", _];
@@ -238,7 +248,10 @@ while (true)
             try {
                 var command=(await File.ReadAllTextAsync(commandPath)).Trim().ToLowerInvariant();
                 File.Delete(commandPath);
-                if(command.StartsWith("volume:") && int.TryParse(command[7..],out int requestedVolume)) {
+                if(command.StartsWith("app-volume:") && int.TryParse(command[11..],out int appPercent)) {
+                    bool ok=selectedSession!=null && AppVolume.Set(selectedSession.SourceAppUserModelId ?? "",appPercent);
+                    Log("APP_VOLUME_SET="+appPercent+" succeeded="+ok,true);
+                } else if(command.StartsWith("volume:") && int.TryParse(command[7..],out int requestedVolume)) {
                     using var devices = new MMDeviceEnumerator();
                     using var endpoint=devices.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
                     endpoint.AudioEndpointVolume.MasterVolumeLevelScalar=Math.Clamp(requestedVolume,0,100)/100f;
@@ -319,6 +332,10 @@ while (true)
                 using var devices = new MMDeviceEnumerator();
                 using var endpoint = devices.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
                 int percent = (int)Math.Round(endpoint.AudioEndpointVolume.MasterVolumeLevelScalar * 100);
+                string appSource=selectedSession?.SourceAppUserModelId ?? "";
+                string appOutput=Path.Combine(dir,"app-volume.json");
+                await File.WriteAllTextAsync(appOutput+".tmp",JsonSerializer.Serialize(new {volume=AppVolume.Read(appSource),source=appSource}));
+                File.Move(appOutput+".tmp",appOutput,true);
                 string volumeOutput = Path.Combine(dir,"volume.json");
                 await File.WriteAllTextAsync(volumeOutput + ".tmp", JsonSerializer.Serialize(new {volume=percent}));
                 File.Move(volumeOutput + ".tmp",volumeOutput,true);

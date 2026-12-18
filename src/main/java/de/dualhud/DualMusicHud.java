@@ -73,7 +73,7 @@ public final class DualMusicHud implements ClientModInitializer {
                   ScreenMouseEvents.allowMouseDrag(screen)
                      .register((AllowMouseDrag)(target, event, dx, dy) -> !handleChatMouseDrag(event.x(), event.y(), target.width, target.height));
                   ScreenMouseEvents.allowMouseRelease(screen)
-                     .register((AllowMouseRelease)(target, event) -> !handleChatMouseRelease(event.x(), event.y(), target.width, target.height));
+                     .register((AllowMouseRelease)(target, event) -> !(event.button()==InputConstants.MOUSE_BUTTON_LEFT && handleChatMouseRelease(event.x(), event.y(), target.width, target.height)));
                }
             }
          );
@@ -138,8 +138,11 @@ public final class DualMusicHud implements ClientModInitializer {
       renderCard(ctx, mc, x, y, true);
    }
 
+   private static int miniPressedControl;
+
    public static boolean handleChatMouseClick(double mouseX, double mouseY, int button, int screenWidth, int screenHeight) {
-      if (button != 0 && button != 1) {
+      miniPressedControl=0;
+      if (button != InputConstants.MOUSE_BUTTON_LEFT) {
          return false;
       } else if (config == null || !config.visible || !hasMiniControls()) {
          return false;
@@ -158,16 +161,13 @@ public final class DualMusicHud implements ClientModInitializer {
                miniSeekFraction = seekPosition(lx, layout.barX, layout.barWidth);
                return true;
             } else if (inside(lx, ly, layout.prevX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight)) {
-               DiagnosticLog.record("MINI_CONTROL_PREV");
-               MediaBridge.previous();
+               miniPressedControl=1;
                return true;
             } else if (inside(lx, ly, layout.playX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight)) {
-               DiagnosticLog.record("MINI_CONTROL_PLAY");
-               MediaBridge.togglePlayPause();
+               miniPressedControl=2;
                return true;
             } else if (inside(lx, ly, layout.nextX, layout.buttonsY, layout.buttonWidth, layout.buttonHeight)) {
-               DiagnosticLog.record("MINI_CONTROL_NEXT");
-               MediaBridge.next();
+               miniPressedControl=3;
                return true;
             } else {
                return false;
@@ -192,6 +192,18 @@ public final class DualMusicHud implements ClientModInitializer {
    }
 
    public static boolean handleChatMouseRelease(double mouseX, double mouseY, int screenWidth, int screenHeight) {
+      if(miniPressedControl!=0) {
+         int pressed=miniPressedControl;miniPressedControl=0;
+         var layout=layoutForScreen(screenWidth,screenHeight);
+         if(layout!=null) {
+            double lx=(mouseX-layout.screenX)/layout.fit, ly=(mouseY-layout.screenY)/layout.fit;
+            int x=pressed==1?layout.prevX:pressed==2?layout.playX:layout.nextX;
+            if(inside(lx,ly,x,layout.buttonsY,layout.buttonWidth,layout.buttonHeight)) {
+               if(pressed==1)MediaBridge.previous();else if(pressed==2)MediaBridge.togglePlayPause();else MediaBridge.next();
+            }
+         }
+         return true;
+      }
       if (!miniSeekDragging) {
          return false;
       }
@@ -312,13 +324,13 @@ public final class DualMusicHud implements ClientModInitializer {
             int barX = tx;
             int barY = 70;
             int barWidth = right - tx;
-            drawRounded(ctx, barX, barY, barWidth, 6.0F, 3.0F, 1765885014);
+            if(!MusicGlass.draw(ctx,barX,barY,barWidth,6,3,MusicGlass.Part.TRACK,false)) drawRounded(ctx,barX,barY,barWidth,6,3,0x24FFFFFF);
             int progressEnd = barX + (int)Math.round(barWidth * fraction);
             if (progressEnd > barX) {
-               drawRounded(ctx, barX, barY, Math.max(3, progressEnd - barX), 6.0F, 3.0F, palette.accent());
+               if(!MusicGlass.draw(ctx,barX,barY,Math.max(3,progressEnd-barX),6,3,MusicGlass.Part.FILL,false)) drawRounded(ctx,barX,barY,Math.max(3,progressEnd-barX),6,3,0xCCFFFFFF);
             }
 
-            drawRounded(ctx, barX + barWidth * (float)fraction - 4.0F, barY - 2, 8.0F, 10.0F, 5.0F, -854273);
+            if(!MusicGlass.draw(ctx,barX+barWidth*(float)fraction-4,barY-1,8,8,4,MusicGlass.Part.KNOB,miniSeekDragging)) drawRounded(ctx,barX+barWidth*(float)fraction-4,barY-1,8,8,4,0xFFFFFFFF);
             hudText(ctx, mc, clock(miniSeekDragging ? (long)(duration * fraction) : position), barX, 82, -3556398, false);
             String end = clock(duration);
             hudText(ctx, mc, end, right - textWidth(mc, end), 82, -3556398, false);
@@ -485,9 +497,9 @@ public final class DualMusicHud implements ClientModInitializer {
    }
 
    private static void drawMiniControl(GuiGraphics ctx, int x, int y, int w, int h, Identifier icon, int iconColor, int fillColor) {
-      drawRounded(ctx, x, y, w, h, h / 2.0F, fillColor);
+      if(!MusicGlass.draw(ctx,x,y,w,h,h/2f,MusicGlass.Part.BUTTON,false)) drawRounded(ctx,x,y,w,h,h/2f,fillColor);
       int iconSize = Math.min(12, w - 4);
-      ctx.blit(RenderPipelines.GUI_TEXTURED, icon, x + (w - iconSize) / 2, y + (h - iconSize) / 2, 0.0F, 0.0F, iconSize, iconSize, 64, 64, 64, 64, iconColor);
+      MusicGlass.icon(ctx,icon,x+(w-iconSize)/2,y+(h-iconSize)/2,iconSize,0xFFFFFFFF);
    }
 
    private static void drawRounded(GuiGraphics ctx, float x, float y, float w, float h, float radius, int color) {

@@ -10,6 +10,7 @@ import java.util.Locale;
 /** Word-local fill and duration-based effects shared by every 2D lyric view. */
 final class WordKaraoke {
     interface Painter {
+        default Object metricsKey(){return this;}
         float width(String text,float size);
         void text(String text,float x,float y,float size,int color);
         void clip(float left,float top,float right,float bottom);
@@ -25,20 +26,27 @@ final class WordKaraoke {
             return values.stream().mapToInt(Integer::intValue).toArray();
         });
     }
-    private record GlyphRun(String[] text,float[] left,float[] center) {}
+    private record GlyphRun(String[] text,float[] left,float[] center,float size) {}
+    private record MetricsKey(Object font,String text,int size) {}
+    private static final java.util.Map<MetricsKey,GlyphRun> METRICS=java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<MetricsKey,GlyphRun>(256,.75f,true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<MetricsKey,GlyphRun> e){return size()>256;}
+    });
     private static GlyphRun glyphRun(Painter painter,String text,float size) {
+        var key=new MetricsKey(painter.metricsKey(),text,Float.floatToIntBits(size));
+        var cached=METRICS.get(key);if(cached!=null)return cached;
         int[] points=boundaries(text);String[] glyphs=new String[points.length-1];float[] left=new float[glyphs.length],center=new float[glyphs.length];
         float advance=0;
         for(int i=0;i<glyphs.length;i++) {
             float end=painter.width(text.substring(0,points[i+1]),size);
             glyphs[i]=text.substring(points[i],points[i+1]);left[i]=advance;center[i]=(advance+end)*.5f;advance=end;
         }
-        return new GlyphRun(glyphs,left,center);
+        var result=new GlyphRun(glyphs,left,center,size);METRICS.put(key,result);return result;
     }
     private WordKaraoke() {}
     static Painter painter(GuiGraphics graphics,boolean bold) {return painter(graphics,bold,false);}
     static Painter painter(GuiGraphics graphics,boolean bold,boolean international) {
         return new Painter() {
+            public Object metricsKey(){return (bold?"bold":"regular")+(international?"international":"latin");}
             public float width(String text,float size) {
                 if(!international && !LyricsFont.needsMinecraft(text)) {
                     float w=WalksyUiBridge.width(text,size,bold);if(w>=0)return w;
@@ -91,15 +99,11 @@ final class WordKaraoke {
             float fill=Math.clamp(painter.width(word.text(),size)*progress-painter.width(word.text().substring(0,hidden),size),0,width);
             if(glow>.003f) {
                 float radius=size*.12f*glow;
-                for(int ring=1;ring<=3;ring++) {
-                    int color=(Math.round((ring==1?16:ring==2?8:3)*glow)<<24)|(active&0xFFFFFF);
-                    for(int i=0;i<8;i++) {
-                        double angle=i*Math.PI/4;
-                        painter.text(text,wx+(float)Math.cos(angle)*radius*ring/3,wy+(float)Math.sin(angle)*radius*ring/3,ws,color);
-                    }
-                }
+                int color=(Math.round(30*glow)<<24)|(active&0xFFFFFF);
+                painter.text(text,wx-radius,wy,ws,color);
+                painter.text(text,wx+radius,wy,ws,color);
             }
-            var glyphs=glyphRun(painter,text,ws);
+            var glyphs=glyphRun(painter,text,size);
             waveText(painter,glyphs,wx,wy,ws,0xFFAAAAAA,fill*zoom,progress>0&&progress<1);
             if(progress<=0)continue;
             painter.clip(wx-size,wy-size,wx+fill*zoom,wy+size*2);
@@ -107,10 +111,11 @@ final class WordKaraoke {
         }
     }
     private static void waveText(Painter p,GlyphRun glyphs,float x,float y,float size,int color,float fill,boolean singing) {
+        float ratio=size/glyphs.size;
         for(int i=0;i<glyphs.text.length;i++) {
-            float distance=(glyphs.center[i]-fill)/Math.max(1,size*.38f);
+            float distance=(glyphs.center[i]*ratio-fill)/Math.max(1,size*.38f);
             float lift=singing ? size*.032f*(float)Math.exp(-distance*distance) : 0;
-            p.text(glyphs.text[i],x+glyphs.left[i],y-lift,size,color);
+            p.text(glyphs.text[i],x+glyphs.left[i]*ratio,y-lift,size,color);
         }
     }
     static String fit(Painter p,String text,float width,float size) {

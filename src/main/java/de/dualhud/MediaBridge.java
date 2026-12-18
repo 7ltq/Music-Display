@@ -68,6 +68,7 @@ public final class MediaBridge {
     public static void stop(){sendCommand("stop");}
     public static void repeat(boolean enabled){sendCommand("repeat:"+(enabled?"on":"off"));}
     public static void setSystemVolume(int percent){sendCommand("volume:"+Math.max(0,Math.min(100,percent)));}
+    public static void setAppVolume(int percent){sendCommand("app-volume:"+Math.clamp(percent,0,100));}
     public static void seek(long positionMs){sendCommand("seek:"+Math.max(0,positionMs));}
     private static void sendCommand(String cmd){
         try {
@@ -101,4 +102,3 @@ public final class MediaBridge {
     private static String str(JsonObject o,String key,String fallback){try{return o.has(key)&&!o.get(key).isJsonNull()?o.get(key).getAsString():fallback;}catch(Exception e){return fallback;}}
     private static long number(JsonObject o,String key){try{return Math.max(0,o.get(key).getAsLong());}catch(Exception e){return 0;}}
 }
-
