@@ -226,7 +226,7 @@ public final class MediaControlScreen extends main.walksy.lib.core.gui.WLScreen 
    }
 
    private int volumeWidth(){return 4;}
-   private int volumeLength(){return 36;}
+   private int volumeLength(){return 28;}
    private int volumeX(){int bw=Math.max(36,(artSize()-12)/3);return 22+2*(bw+6)+bw+12;}
    private int volumeY(){return buttonY()-8;}
    private float volumePosition(double my){return clamp(1-(float)((my-volumeY())/volumeLength()));}
