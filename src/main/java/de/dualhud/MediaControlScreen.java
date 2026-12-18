@@ -161,12 +161,13 @@ public final class MediaControlScreen extends Screen {
             InterludeDots.draw(ctx, lyricX, lyricY + 5, 6, lyricTime);
          }
 
+         ctx.enableScissor(lyricX-4,lyricY-22,this.width-8,this.height-18);
          int instrumentalRow = 1;
          for (int i = 0; i < visible.size(); i++) {
             LyricsService.TimedLine entry = visible.get(i);
             boolean focus = DualMusicHud.config().lyricsFocus;
             float scale = i == 0 ? Math.max(1.32F, Math.min(1.84F, lyricWidth / 195.0F)) : (focus ? 1.1F : 1.22F);
-            String shown = this.ellipsize(entry.text(), (int)(lyricWidth / scale));
+            String shown = WordKaraoke.fit(WordKaraoke.painter(ctx,true),entry.text(),lyricWidth/scale-4,12.5f);
             int yy = lyricY + i * lyricStep;
             if (instrumental) {
                if (entry.startMs() <= lyricTime) continue;
@@ -201,6 +202,7 @@ public final class MediaControlScreen extends Screen {
                ctx.pose().popMatrix();
             }
          }
+         ctx.disableScissor();
       }
 
       int buttonsY = this.buttonY();

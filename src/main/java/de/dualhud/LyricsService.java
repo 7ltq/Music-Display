@@ -217,6 +217,8 @@ public final class LyricsService {
                      lines = precise;
                      plainLines = List.of();
                      DiagnosticLog.record("LYRICS_WORD_SOURCE=AMLL LINES=" + precise.size());
+                  } else if(id.equals(current)) {
+                     DiagnosticLog.record("LYRICS_WORD_SOURCE=NONE ESTIMATED_WAVE");
                   }
                } catch (Exception unavailable) {
                   DiagnosticLog.record("LYRICS_WORD_SOURCE_UNAVAILABLE " + unavailable.getClass().getSimpleName());
@@ -414,6 +416,24 @@ public final class LyricsService {
 
    private static String enc(String s) {
       return URLEncoder.encode(s, StandardCharsets.UTF_8);
+   }
+
+   /** Estimated timings retain the legacy animation when the source has line timings only. */
+   public static List<Word> animationWords(TimedLine line) {
+      if(!line.words().isEmpty())return line.words();
+      var matcher=Pattern.compile("\\S+").matcher(line.text());var spans=new ArrayList<int[]>();
+      float total=0;
+      while(matcher.find()) {spans.add(new int[]{matcher.start(),matcher.end()});int length=matcher.end()-matcher.start();total+=.7f*length+.8f*(float)Math.sqrt(length);}
+      if(total<=0)return List.of();
+      long span=Math.max(1,vocalEndMs(line)-line.startMs());float passed=0;
+      var estimated=new ArrayList<Word>();
+      for(int[] part:spans) {
+         int length=part[1]-part[0];long begin=line.startMs()+Math.round(span*passed/total);
+         passed+=.7f*length+.8f*(float)Math.sqrt(length);
+         long end=line.startMs()+Math.round(span*passed/total);
+         estimated.add(new Word(line.text().substring(part[0],part[1]),begin,Math.max(begin+1,end),part[0],part[1]));
+      }
+      return List.copyOf(estimated);
    }
 
    public record Word(String text, long begin, long end, int from, int to) {
