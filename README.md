@@ -4,11 +4,11 @@
 
 Music Display brings your music into Minecraft with a compact Mini HUD, an expanded player, album artwork, playback information, and animated lyrics. Its Liquid Glass-inspired interface uses colors extracted from the current album cover.
 
-## Word-level karaoke in 1.0.6
+## Word-level karaoke in 1.0.7
 
 Each word uses its own begin and end timestamps. Sustained words fill slowly and gain a soft duration-based glow, lift and subtle scale. Words sung for less than half a second have no added glow. The highlight is linear within each word. Glow builds toward the word end and decays afterward.
 
-The mod reads Enhanced LRC timestamps and uses the public [AMLL TTML API](https://amll.dev/reference/http-api/overview.html) when LRCLIB provides line timings only. Track title and artist are sent to the lyrics services. Availability depends on the song and the database. When word timings are unavailable, the active line remains highlighted without a simulated word sweep. Source timing accuracy remains dependent on the supplied lyrics.
+The mod reads Enhanced LRC timestamps and uses the public [AMLL TTML API](https://amll.dev/reference/http-api/overview.html) when LRCLIB provides line timings only. Track title and artist are sent to the lyrics services. Availability depends on the song and the database. When word timings are unavailable, estimated timing preserves the animated karaoke wave. Duration-based sustained-word glow is reserved for source word timings. Source timing accuracy remains dependent on the supplied lyrics.
 
 ## Features
 
