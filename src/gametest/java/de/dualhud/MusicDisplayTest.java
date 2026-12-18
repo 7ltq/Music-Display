@@ -174,10 +174,17 @@ public final class MusicDisplayTest implements FabricClientGameTest {
             var player = (MediaControlScreen) mc.screen;
             Files.writeString(DIR.resolve("bridge-queue-heartbeat.txt"), "test");
             var left = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
-            for (int x : new int[]{40,82,124}) {
-                check(player.mouseClicked(new MouseButtonEvent(x, player.height - 16, left), false), "Expanded button");
+            var am=MediaControlScreen.class.getDeclaredMethod("artSize");am.setAccessible(true);
+            var ym=MediaControlScreen.class.getDeclaredMethod("buttonY");ym.setAccessible(true);
+            int art=(Integer)am.invoke(player),by=(Integer)ym.invoke(player),bw=Math.max(36,(art-12)/3);
+            for (int i=0;i<3;i++) {
+                int x=22+i*(bw+6)+bw/2;
+                var press=new MouseButtonEvent(x,by+10,left);
+                check(player.mouseClicked(press,false),"Expanded press");
+                if(i==0)try(var commands=Files.list(DIR.resolve("commands"))){check(commands.findAny().isEmpty(),"No command before release");}
+                check(player.mouseReleased(press),"Expanded release");
             }
-            var seek = new MouseButtonEvent(67, player.height - 60, left);
+            var seek = new MouseButtonEvent(22+art/2, by-34, left);
             check(player.mouseClicked(seek, false) && player.mouseReleased(seek), "Expanded seek");
             verifyCommands("seek:60000");
             check(WalksyUiBridge.width("Music", 12, false) > 0, "Walksy fonts");
@@ -224,8 +231,10 @@ public final class MusicDisplayTest implements FabricClientGameTest {
                 cfg.x = cfg.y = 12;
                 cfg.scale = 1;
                 Files.writeString(DIR.resolve("bridge-queue-heartbeat.txt"), "test");
-                for (int x : new int[]{154,186,218})
-                    check(DualMusicHud.handleChatMouseClick(12+x,100,InputConstants.MOUSE_BUTTON_LEFT,800,600), "Mini player click");
+                for (int x : new int[]{154,186,218}) {
+                    check(DualMusicHud.handleChatMouseClick(12+x,100,InputConstants.MOUSE_BUTTON_LEFT,800,600),"Mini player press");
+                    check(DualMusicHud.handleChatMouseRelease(12+x,100,800,600),"Mini player release");
+                }
                 check(DualMusicHud.handleChatMouseClick(119,82,InputConstants.MOUSE_BUTTON_LEFT,800,600), "Seek start");
                 check(DualMusicHud.handleChatMouseDrag(203,82,800,600), "Seek drag");
                 check(DualMusicHud.handleChatMouseRelease(278,82,800,600), "Seek release");
