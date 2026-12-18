@@ -4,6 +4,12 @@
 
 Music Display brings your music into Minecraft with a compact Mini HUD, an expanded player, album artwork, playback information, and animated lyrics. Its Liquid Glass-inspired interface uses colors extracted from the current album cover.
 
+## Update 1.0.9
+
+Playback buttons and the close button activate on left-button release. Release outside to cancel. Both HUDs now use neutral white seek progress, circular handles and native Liquid Glass controls. The expanded player also has an app-volume slider when Windows exposes a supported Spotify, Apple Music or iTunes audio session. This controls the music app's Windows mixer volume rather than master volume. It is unavailable for web players and unsupported sources.
+
+Covers crossfade and album colors transition gradually on song changes. Sustained-word effects use cached glyph metrics and fewer glow draws. GUI improvements without WalksyLib are deferred.
+
 ## Update 1.0.8
 
 Native WalksyLib Liquid Glass is available for expanded player buttons, the seek slider and the close button. Configure these under Appearance > Liquid Glass. Mini HUD glass is optional. The controls inherit WalksyLib appearance until their native glass editors are customized.
