@@ -85,7 +85,6 @@ public final class ArtworkTexture {
                 RuntimeTexture.register(minecraft,PREVIOUS_ID,lastArtwork);
                 previousWidth=textureWidth;previousHeight=textureHeight;previousAvailable=true;changedAt=System.nanoTime();
             }
-            lastArtwork=raw;
             palette = AlbumPalette.fromImage(raw, AlbumPalette.DEMO);
             try (NativeImage pixels = NativeImage.read(raw)) {
                 if (pixels.getWidth() < 1 || pixels.getHeight() < 1 || pixels.getWidth() > 2048 || pixels.getHeight() > 2048) return;
@@ -116,6 +115,7 @@ public final class ArtworkTexture {
                 }
             } catch (Exception blurError) {DiagnosticLog.record("BLUR_UNAVAILABLE: "+blurError.getMessage());}
             RuntimeTexture.register(minecraft, ID, raw);
+            lastArtwork=raw;
             available = true;
             DiagnosticLog.record("ARTWORK_LOADED " + textureWidth + "x" + textureHeight + " palette=" + Integer.toHexString(palette.primary()) + "/" + Integer.toHexString(palette.secondary()));
         } catch (Exception e) {
