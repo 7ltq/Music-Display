@@ -327,10 +327,8 @@ public final class HudSettingsScreen extends Screen {
         }
         if (singing) {
             String line=truncate(lyric.text(),contentW);
-            float frontier=cfg().karaokeWave ?
-                (lyric.wordTimes().isEmpty()?line.length()*LyricsService.highlightFraction(lyric,ms)
-                    :LyricsService.frontierForWords(lyric,ms,line)) : 0f;
-            lyricPreview(g,line,tx,h-18,frontier,contentW,accent);
+            if(cfg().karaokeWave) WordKaraoke.draw(g,lyric,line,0,ms,tx,h-18,11,accent,false);
+            else text(g,line,tx,h-18,11,0xFFFFFFFF,false);
         } else if(track==null) {
             String demo="Music Display lyrics preview";
             float phase=(System.nanoTime()/1_000_000_000f)%5.0f;

@@ -2,7 +2,7 @@ name: Build Music Display
 
 on:
   push:
-    branches: [main, 'port/26.4']
+    branches: [main, 'port/26.4', 'backport/**']
   pull_request:
   workflow_dispatch:
 

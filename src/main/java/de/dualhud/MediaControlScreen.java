@@ -173,14 +173,11 @@ public final class MediaControlScreen extends Screen {
                yy = lyricY + instrumentalRow++ * lyricStep;
             }
             if (i == 0 && lyricTime >= entry.startMs()) {
-               float frontier = entry.wordTimes().isEmpty()
-                  ? shown.length()
-                     * (float)Math.max(
-                        0.0, Math.min(1.0, (double)(lyricTime - entry.startMs()) / Math.max(1L, LyricsService.vocalEndMs(entry) - entry.startMs()))
-                     )
-                  : LyricsService.frontierForWords(entry, lyricTime, shown);
                if (DualMusicHud.config().karaokeWave) {
-                  this.drawKaraokeLine(ctx, shown, lyricX, yy, pal.accent(), scale, frontier);
+                  ctx.pose().pushMatrix();
+                  try {ctx.pose().translate(lyricX,yy).scale(scale,scale);
+                     WordKaraoke.draw(ctx,entry,shown,0,lyricTime,0,0,12.5f,pal.accent(),true);
+                  } finally {ctx.pose().popMatrix();}
                } else {
                   this.info(ctx, shown, lyricX, yy, -330241, true);
                }

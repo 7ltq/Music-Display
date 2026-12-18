@@ -380,19 +380,15 @@ public final class DualMusicHud implements ClientModInitializer {
 
                if (singingNow) {
                   ctx.pose().pushMatrix();
-                  float progress = LyricsService.highlightFraction(active, lyricTime);
-                  float frontier = active.wordTimes().isEmpty()
-                     ? wordPacedFrontier(wrapped[0] + wrapped[1], progress)
-                     : LyricsService.frontierForWords(active, lyricTime, wrapped[0] + wrapped[1]);
                   if (config.karaokeWave) {
-                     drawWave(ctx, mc, wrapped[0], 14, 119, frontier, palette.accent());
+                     WordKaraoke.draw(ctx, active, wrapped[0], 0, lyricTime, 14,119,12.5f,palette.accent(),true);
                   } else {
                      hudText(ctx, mc, wrapped[0], 14, 119, -1054476, true);
                   }
 
                   if (!wrapped[1].isBlank()) {
                      if (config.karaokeWave) {
-                        drawWave(ctx, mc, wrapped[1], 14, 134, frontier - wrapped[0].length(), palette.accent());
+                        WordKaraoke.draw(ctx, active, wrapped[1], Math.max(wrapped[0].length(), active.text().indexOf(wrapped[1].replace("\u2026", ""),wrapped[0].length())), lyricTime,14,134,12.5f,palette.accent(),true);
                      } else {
                         hudText(ctx, mc, wrapped[1], 14, 134, -1054476, true);
                      }

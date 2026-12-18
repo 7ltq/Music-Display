@@ -88,6 +88,7 @@ public final class MusicDisplayTest implements FabricClientGameTest {
                 mc.gui.screen().onClose();
             });
         }
+        WordTimingTest.run(c);
         GuideTest.run(c);
         c.runOnClient(mc -> fixture("AROUND_YOU"));
         c.runOnClient(mc -> {

@@ -4,11 +4,17 @@
 
 Music Display brings your music into Minecraft with a compact Mini HUD, an expanded player, album artwork, playback information, and animated lyrics. Its Liquid Glass-inspired interface uses colors extracted from the current album cover.
 
+## Word-level karaoke in 1.0.6
+
+Each word uses its own begin and end timestamps. Sustained words fill slowly and gain a soft duration-based glow, lift and subtle scale. Words sung for less than half a second have no added glow. The highlight is linear within each word. Glow builds toward the word end and decays afterward.
+
+The mod reads Enhanced LRC timestamps and uses the public [AMLL TTML API](https://amll.dev/reference/http-api/overview.html) when LRCLIB provides line timings only. Track title and artist are sent to the lyrics services. Availability depends on the song and the database. When word timings are unavailable, the active line remains highlighted without a simulated word sweep. Source timing accuracy remains dependent on the supplied lyrics.
+
 ## Features
 
 Version 1.0.5 speeds up the single instrumental dot highlight and gives its growth a softer easing curve with a small settling motion. Replay tutorial is a native button on the right edge of the Music Display settings.
 
-Version 1.0.4 adds an English setup guide inside WalksyLib. On first launch, a native notification appears in the top-right corner with a sound and stays until clicked. The guide follows the selected WalksyLib appearance, glass and accent settings. It covers mini HUD scale, width and position, the big HUD, lyrics and shortcuts. The final forward arrow completes setup. Reopen it from Appearance or the Setup tab.
+Version 1.0.4 adds an English setup guide inside WalksyLib. On first launch, a native notification appears in the top-right corner with a sound and stays until clicked. The guide follows the selected WalksyLib appearance, glass and accent settings. It covers mini HUD scale, width and position, the big HUD, lyrics and shortcuts. The final forward arrow completes setup. Reopen it with Replay tutorial on the right side of the settings.
 
 Version 1.0.3 shows a single three-dot countdown over each instrumental interval. Each dot grows and lights once from left to right, then the indicator collapses before timed vocals resume. Timing follows the playhead, including after seeking. Version 1.0.2 introduced the stronger moving album-color backgrounds.
 
